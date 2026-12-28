@@ -1,0 +1,1983 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openseamap.org; connect-src 'self' data: blob: https: wss: ws:; object-src 'none'; base-uri 'self'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARPA Real Navigator v8 — Live AIS · tonyfluxa.top</title>
+<style>
+:root { --bg: #04060a; --panel: #0a0e14; --panel2: #0d1219; --bezel: #161c26; --line: #1d2634; --amber: #f0a830; --amber-dim: #8a6420; --copper: #c47f3a; --echo: #49e06a; --echo-dim: #1f6b33; --danger: #ff4444; --warn: #ffd23f; --cyan: #3fd0d4; --txt: #cfd6e0; --txt-dim: #6b7688; --mono: 'SF Mono','Cascadia Mono','JetBrains Mono',ui-monospace,Menlo,Consolas,monospace; }
+
+* { margin: 0px; padding: 0px; box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body { background: var(--bg); color: var(--txt); font-family: var(--mono); font-size: 12px; overflow: hidden; }
+
+button { font-family: var(--mono); cursor: pointer; }
+
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+header { display: flex; align-items: center; gap: 12px; padding: 6px 14px; background: linear-gradient(rgb(16, 21, 30), rgb(10, 14, 20)); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+
+header h1 { font-size: 13px; letter-spacing: 3px; color: var(--amber); font-weight: 600; }
+
+header .sub { color: var(--txt-dim); font-size: 10px; letter-spacing: 1px; }
+
+.led { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: var(--txt-dim); letter-spacing: 1px; }
+
+.led i { width: 9px; height: 9px; border-radius: 50%; background: rgb(36, 42, 51); border: 1px solid rgb(51, 51, 51); display: inline-block; }
+
+.led.on i { background: var(--echo); box-shadow: 0 0 8px var(--echo); }
+
+.led.warn i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+
+.led.err i { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+#alarmLamp { width: 11px; height: 11px; border-radius: 50%; background: rgb(34, 34, 34); border: 1px solid rgb(51, 51, 51); }
+
+#alarmLamp.on { background: var(--danger); box-shadow: 0 0 10px var(--danger); animation: 0.5s steps(2) 0s infinite normal none running blink; }
+
+@keyframes blink { 
+  50% { opacity: 0.25; }
+}
+
+#clock { margin-left: auto; color: var(--cyan); font-size: 12px; letter-spacing: 1px; }
+
+#langBox button { background: none; border: 1px solid var(--line); color: var(--txt-dim); padding: 2px 7px; font-size: 10px; }
+
+#langBox button.on { color: var(--amber); border-color: var(--amber-dim); }
+
+#main { flex: 1 1 0%; display: flex; min-height: 0px; }
+
+#ppiWrap { flex: 1 1 0%; display: flex; align-items: center; justify-content: center; position: relative; background: radial-gradient(circle at 50% 45%, rgb(10, 15, 22) 0%, rgb(5, 8, 13) 70%); min-width: 0px; }
+
+#scope { position: relative; border-radius: 50%; box-shadow: 0 0 0 10px var(--bezel),0 0 0 12px #232c3a,0 0 60px #000 inset,0 25px 60px rgba(0,0,0,.7); background: rgb(2, 4, 3); overflow: hidden; }
+
+#chartDiv { position: absolute; inset: 0px; filter: saturate(0.55) brightness(0.5) contrast(1.15) hue-rotate(-10deg); opacity: 0.85; }
+
+#scope.nochart #chartDiv { visibility: hidden; }
+
+#radarCv, #glowCv { position: absolute; inset: 0px; }
+
+#radarCv { cursor: crosshair; }
+
+.leaflet-container { background: rgb(4, 20, 12) !important; }
+
+.hud { position: absolute; background: rgba(6, 10, 15, 0.85); border: 1px solid var(--line); padding: 6px 9px; font-size: 11px; line-height: 1.55; pointer-events: none; backdrop-filter: blur(2px); }
+
+#hudOwn { top: 12px; left: 12px; }
+
+#hudSrc { top: 12px; right: 12px; text-align: right; }
+
+#hudEbl { bottom: 12px; left: 12px; }
+
+#hudTgt { bottom: 12px; right: 12px; text-align: right; min-width: 200px; }
+
+.hud b { color: var(--amber); font-weight: 600; }
+
+.hud .d { color: var(--txt-dim); }
+
+.hud .red { color: var(--danger); }
+
+.hud .grn { color: var(--echo); }
+
+.hud .cy { color: var(--cyan); }
+
+#side { width: 340px; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(38, 48, 63) transparent; }
+
+.mod { border-bottom: 1px solid var(--line); padding: 9px 12px; }
+
+.mod h2 { font-size: 10px; letter-spacing: 2px; color: var(--copper); margin-bottom: 7px; font-weight: 600; }
+
+.row { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; flex-wrap: wrap; }
+
+.row label { color: var(--txt-dim); font-size: 10px; min-width: 74px; }
+
+.btn { background: var(--panel2); border: 1px solid var(--line); color: var(--txt); padding: 3px 8px; font-size: 10px; border-radius: 2px; }
+
+.btn:hover { border-color: var(--amber-dim); }
+
+.btn.on { background: rgb(36, 28, 8); border-color: var(--amber); color: var(--amber); }
+
+.btn.danger { border-color: rgb(90, 28, 28); color: rgb(224, 128, 128); }
+
+.btn.wide { width: 100%; padding: 5px; }
+
+.val { color: var(--amber); min-width: 52px; text-align: right; }
+
+input[type="range"] { flex: 1 1 0%; accent-color: var(--amber); height: 14px; }
+
+select, input[type="number"], input[type="text"], input[type="password"] { background: var(--panel2); border: 1px solid var(--line); color: var(--txt); font-family: var(--mono); font-size: 11px; padding: 3px 5px; }
+
+.note { color: var(--txt-dim); font-size: 9.5px; line-height: 1.5; margin-top: 4px; }
+
+#tgtTable { width: 100%; border-collapse: collapse; font-size: 10px; }
+
+#tgtTable th { color: var(--txt-dim); text-align: right; padding: 2px 3px; border-bottom: 1px solid var(--line); font-weight: 400; }
+
+#tgtTable td { text-align: right; padding: 2px 3px; color: var(--txt); cursor: pointer; white-space: nowrap; }
+
+#tgtTable tr.sel td { background: rgb(26, 34, 48); }
+
+#tgtTable tr.danger td { color: var(--danger); }
+
+#tgtTable tr.stale td { color: var(--txt-dim); }
+
+#tgtTable th:first-child, #tgtTable td:first-child { text-align: left; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+
+footer { padding: 5px 14px; background: rgb(8, 11, 16); border-top: 1px solid var(--line); font-size: 9.5px; color: var(--txt-dim); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+footer a { color: var(--copper); text-decoration: none; }
+
+#discBtn { background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; color: var(--warn); font-size: 9.5px; text-decoration: underline; }
+
+#modal { position: fixed; inset: 0px; background: rgba(0, 0, 0, 0.78); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+
+#modal.hide { display: none; }
+
+#modal .box { background: var(--panel); border: 1px solid var(--copper); max-width: 600px; padding: 22px 26px; font-size: 12px; line-height: 1.7; }
+
+#modal h3 { color: var(--danger); letter-spacing: 2px; margin-bottom: 10px; font-size: 13px; }
+
+#modal .btn { margin-top: 14px; padding: 6px 18px; }
+
+@media (max-width: 900px) {
+  #main { flex-direction: column; }
+  #side { width: 100%; max-height: 48%; border-left-width: medium; border-left-style: none; border-left-color: currentcolor; border-top: 1px solid var(--line); }
+}
+/* — GPS satellites module — */
+#skyCv{display:block;margin:4px auto;background:radial-gradient(circle,#0a1210 0%,#060a08 75%);border-radius:50%;border:1px solid var(--line)}
+#satStats{font-size:10px;color:var(--txt-dim);text-align:center;letter-spacing:.5px;margin:2px 0 4px}
+#satStats b{color:var(--amber)}
+#snrBars{display:flex;align-items:flex-end;gap:2px;height:44px;margin:4px 0;padding:2px;background:#070b10;border:1px solid var(--line)}
+.snrb{flex:1;min-width:4px;position:relative;background:var(--echo-dim)}
+.snrb.used{background:var(--echo);box-shadow:0 0 4px var(--echo)}
+.snrb.weak{background:#5a4420}
+.snrb span{position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);font-size:7px;color:var(--txt-dim)}
+#nmeaMon{display:none;background:#050809;border:1px solid var(--line);color:#5f8a6a;font-size:9px;line-height:1.45;padding:4px;height:92px;overflow:hidden;white-space:pre;margin-top:4px}
+#nmeaMon.show{display:block}
+#gpsDiag{margin-top:4px;font-size:10px;line-height:1.5;padding:4px 6px;border-left:2px solid var(--warn);background:rgba(255,210,63,.05);color:var(--txt)}
+#gpsDiag.ok{border-left-color:var(--echo);background:rgba(73,224,106,.05)}
+#gpsDiag.err{border-left-color:var(--danger);background:rgba(255,68,68,.06)}
+
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <h1>ARPA&nbsp;NAVIGATOR</h1>
+  <span class="sub" data-i18n="subtitle">Live AIS situational display — NOT for navigation</span>
+  <span class="led warn" id="ledGps"><i></i>GPS</span>
+  <span class="led" id="ledAis"><i></i>AIS</span>
+  <div id="alarmLamp"></div>
+  <span id="clock">--:--:-- UTC</span>
+  <div id="langBox">
+   <button data-lang="es">ES</button><button data-lang="en">EN</button><button data-lang="de" class="on">DE</button>
+   <button id="sndBtn" title="Sound">SND</button>
+  </div>
+ </header>
+ <div id="main">
+  <div id="ppiWrap">
+   <div id="scope">
+     <div id="chartDiv"></div>
+     <canvas id="glowCv"></canvas>
+     <canvas id="radarCv"></canvas>
+   </div>
+   <div class="hud" id="hudOwn"><b>OWN SHIP</b><br>COG <span id="oCog">000°</span> · SOG <span id="oSog">0.0kn</span><br><span id="oFix" class="d">NO FIX</span></div>
+   <div class="hud" id="hudSrc"><span id="srcInfo">SRC — · NO FIX</span></div>
+   <div class="hud" id="hudEbl">EBL --- · VRM ---</div>
+   <div class="hud" id="hudDepth" style="bottom:12px;left:50%;transform:translateX(-50%);text-align:center;display:none"></div>
+   <div class="hud" id="hudTgt"><b>SELECTED</b><br><span class="d" id="selInfo">— none —</span></div>
+  </div>
+  <div id="side">
+   <div class="mod"><h2>POSITION SOURCE</h2>
+    <div class="row"><button class="btn wide" id="srcSerial">USB GPS (Serial)</button><button class="btn wide" id="srcGeo">Device GPS</button><button class="btn wide" id="srcDemo">Demo</button></div>
+    <div class="note" data-i18n="noteSerial">VK-162 &amp; u-blox NMEA. Chrome/Edge/Opera or Firefox 151+. Linux: user in dialout group.</div>
+   </div>
+   <div class="mod"><h2>GPS SATELLITES</h2>
+    <canvas id="skyCv" width="176" height="176"></canvas>
+    <div id="satStats">— no data —</div>
+    <div id="snrBars"></div>
+    <div class="row" style="margin-top:12px"><label>Baud</label><div style="display:flex;gap:4px;flex-wrap:wrap">
+     <button class="btn bdBtn" data-v="4800">4800</button><button class="btn bdBtn on" data-v="9600">9600</button><button class="btn bdBtn" data-v="38400">38400</button><button class="btn bdBtn" data-v="115200">115k</button></div></div>
+    <div class="row"><label>NMEA</label><button class="btn" id="nmeaBtn">MONITOR</button></div>
+    <pre id="nmeaMon"></pre>
+    <div id="gpsDiag" data-i18n="diagIdle">Esperando fuente GPS…</div>
+   </div>
+   <div class="mod"><h2>AIS LIVE TRAFFIC</h2>
+    <div class="row"><input type="password" id="aisKeyInp" placeholder="aisstream.io API key" style="flex:1"></div>
+    <div class="row"><label data-i18n="lblRadius">Subscr. radius</label><div style="display:flex;gap:4px;flex-wrap:wrap">
+     <button class="btn radBtn" data-v="10">10</button><button class="btn radBtn on" data-v="25">25</button><button class="btn radBtn" data-v="50">50</button></div></div>
+    <div class="row"><button class="btn wide" id="aisBtn">CONNECT AIS</button></div>
+    <div class="row"><label data-i18n="lblDemoTr">Demo traffic</label><div style="display:flex;gap:4px;flex-wrap:wrap">
+     <button class="btn dtBtn" data-v="true">ON</button><button class="btn dtBtn on" data-v="false">OFF</button></div></div>
+    <div class="note" id="aisNote" data-i18n="noteAis">Key is stored only in this browser (localStorage). Free key: aisstream.io</div>
+   </div>
+   <div class="mod"><h2>DISPLAY</h2>
+    <div class="row"><label>Range</label><div style="display:flex;gap:4px;flex-wrap:wrap">
+     <button class="btn rgBtn" data-v="0.25">0.25</button><button class="btn rgBtn" data-v="0.5">0.50</button><button class="btn rgBtn on" data-v="0.75">0.75</button><button class="btn rgBtn" data-v="1.5">1.5</button><button class="btn rgBtn" data-v="3">3</button><button class="btn rgBtn" data-v="6">6</button><button class="btn rgBtn" data-v="12">12</button><button class="btn rgBtn" data-v="24">24</button></div></div>
+    <div class="row"><label>Vector</label><div style="display:flex;gap:4px;flex-wrap:wrap">
+     <button class="btn vmBtn" data-v="REL">REL</button><button class="btn vmBtn on" data-v="TRUE">TRUE</button></div></div>
+    <div class="row"><label>Vector time</label><div style="display:flex;gap:4px;flex-wrap:wrap">
+     <button class="btn vtBtn" data-v="3">3'</button><button class="btn vtBtn on" data-v="6">6'</button><button class="btn vtBtn" data-v="12">12'</button></div></div>
+    <div class="row"><label>Trails</label><div style="display:flex;gap:4px;flex-wrap:wrap">
+     <button class="btn trBtn on" data-v="true">ON</button><button class="btn trBtn" data-v="false">OFF</button></div></div>
+    <div class="row"><label>Chart</label><div style="display:flex;gap:4px;flex-wrap:wrap">
+     <button class="btn chBtn on" data-v="true">ON</button><button class="btn chBtn" data-v="false">OFF</button></div></div>
+    <div class="note" data-i18n="noteHdg">HDG=COG (no compass). SEA/GND stabilisation unavailable without heading sensor.</div>
+   </div>
+   <div class="mod"><h2>CPA / TCPA ALARMS</h2>
+    <div class="row"><label>CPA limit (NM)</label><div class="row" style="flex:1"><input type="range" id="cpaSl" min="0.2" max="3" step="0.1" value="1"><span class="val" id="cpaVal">1.0</span></div></div>
+    <div class="row"><label>TCPA limit (min)</label><div class="row" style="flex:1"><input type="range" id="tcpaSl" min="3" max="30" step="1" value="15"><span class="val" id="tcpaVal">15'</span></div></div>
+    <div class="note" data-i18n="noteClick">Click target: select · Shift+click: EBL/VRM</div>
+   </div>
+   <div class="mod"><h2 data-i18n="mDepth">DEPTH SOUNDER</h2>
+    <div class="row"><label data-i18n="depthAlarm">Shallow alarm (m)</label><div class="row" style="flex:1"><input type="range" id="dAlSl" min="0" max="20" step="0.5" value="3"><span class="val" id="dAlVal">3.0</span></div></div>
+    <div class="row"><label data-i18n="depthOffset">Transducer offset (m)</label><div class="row" style="flex:1"><input type="range" id="dOffSl" min="-2" max="3" step="0.1" value="0"><span class="val" id="dOffVal">0.0</span></div></div>
+    <div class="note" data-i18n="noteDepth">Reads DBT/DPT/DBK sentences (any NMEA0183 sounder or NMEA2000→0183 gateway). Offset: + = waterline depth, − = below-keel.</div>
+   </div>
+   <div class="mod"><h2>AIS TARGETS</h2>
+    <table id="tgtTable"><thead><tr><th>VESSEL</th><th>BRG</th><th>RNG</th><th>COG</th><th>SOG</th><th>CPA</th><th>TCPA</th></tr></thead>
+    <tbody id="tgtBody"><tr><td colspan="7" style="color:var(--txt-dim)">— none —</td></tr></tbody></table>
+   </div>
+  </div>
+ </div>
+ <footer>
+  <span>© <a href="https://tonyfluxa.top" target="_blank" rel="noopener">tonyfluxa.top</a> · Tony Fluxá</span>
+  <span data-i18n="footData">AIS: aisstream.io · Charts: © OpenStreetMap contributors · OpenSeaMap (ODbL)</span>
+  <button id="discBtn" data-i18n="footDisc">Disclaimer</button>
+ </footer>
+</div>
+<div id="modal" class="hide"><div class="box">
+ <h3 data-i18n="discTitle">⚠ SITUATIONAL AWARENESS AID — NOT FOR NAVIGATION</h3>
+ <p id="discText"></p>
+ <button class="btn on" id="discOk" data-i18n="discOk">I UNDERSTAND</button>
+</div></div>
+
+<script>
+"use strict";
+/* ============ ARPA REAL NAVIGATOR v2 — motor reconstruido ============
+   Ayuda situacional AIS — NO para navegación. © tonyfluxa.top
+   GPS: Web Serial (VK-162/u-blox NMEA) · Geolocation · Demo
+   Skyplot GSV/GSA · Diagnóstico guiado · AIS: aisstream.io WebSocket
+====================================================================== */
+const $=id=>document.getElementById(id);
+const RAD=Math.PI/180,NM=1852;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const norm360=a=>((a%360)+360)%360;
+const angdiff=(a,b)=>{let d=norm360(a-b);return d>180?d-360:d};
+
+/* ---------- i18n ---------- */
+const L={
+es:{subtitle:"Presentación situacional AIS en vivo — NO para navegación",
+ noteSerial:"VK-162 y u-blox NMEA. Chrome/Edge/Opera o Firefox 151+. Linux: usuario en grupo dialout.",
+ noteAis:"La clave se guarda sólo en este navegador (localStorage). Clave gratuita: aisstream.io",
+ noteHdg:"HDG=COG (sin compás). Estabilización SEA/GND no disponible sin sensor de rumbo.",
+ noteClick:"Clic en blanco: seleccionar · Mayús+clic: EBL/VRM",lblRadius:"Radio subscr.",lblDemoTr:"Tráfico demo",
+ mDepth:"ECOSONDA",depthAlarm:"Alarma bajos (m)",depthOffset:"Offset transductor (m)",noteDepth:"Lee sentencias DBT/DPT/DBK (cualquier sonda NMEA0183 o pasarela NMEA2000→0183). Offset: + = profundidad desde flotación, − = bajo quilla.",
+ footData:"AIS: aisstream.io · Cartas: © colaboradores de OpenStreetMap · OpenSeaMap (ODbL)",footDisc:"Aviso legal",
+ discTitle:"⚠ AYUDA DE CONCIENCIA SITUACIONAL — NO PARA NAVEGACIÓN",discOk:"ENTENDIDO",
+ disc:"Esta aplicación es SÓLO una ayuda situacional y de formación. NO es un sistema de navegación homologado, NO es un ARPA y NO sustituye a la vigilancia, el radar ni los equipos certificados. El AIS sólo muestra buques que transmiten AIS: embarcaciones menores, objetos a la deriva y buques con AIS apagado son INVISIBLES aquí. Posición, carta y tráfico pueden llegar retrasados, incompletos o erróneos. Las cartas (OSM/OpenSeaMap, ODbL) no están verificadas para navegación. El autor no acepta responsabilidad. Mantén la vigilancia. Cumple el RIPA.",
+ diagIdle:"Esperando fuente GPS…",diagOpen:"Puerto abierto, esperando datos…",
+ diagNoBytes:"⚠ Sin datos del puerto: prueba otros baudios (4800/38400/115200) y revisa permisos (grupo dialout, desconecta gpsd/ModemManager: sudo systemctl stop gpsd ModemManager).",
+ diagOpenFail:"⚠ El sistema denegó abrir el puerto. En Debian, en orden: 1) permisos: sudo usermod -a -G dialout $USER y cierra sesión y vuelve a entrar; 2) libera el puerto: sudo systemctl stop ModemManager gpsd.socket gpsd; 3) si el puerto desaparece al conectar: sudo apt purge brltty; 4) mira quién lo ocupa: sudo fuser -v /dev/ttyUSB0; 5) usa Chrome/Chromium de apt/.deb — las versiones Snap/Flatpak bloquean puertos serie. Después desconecta y reconecta el GPS y prueba de nuevo.",
+ diagNoNMEA:"⚠ Llegan bytes pero no son NMEA válido: baudios incorrectos o receptor en modo binario UBX. Prueba los botones de baudios; si persiste, reconfigura con u-center a NMEA.",
+ diagNoSats:"⚠ NMEA correcto pero 0 satélites a la vista tras 30 s: el receptor no oye nada. Causa nº1: interferencia USB 3.0 (el ruido de USB3 cae en 1575 MHz y ciega al u-blox). Usa un puerto USB 2.0 o un alargador de 1–2 m alejado del portátil. Comprueba también cielo despejado sobre la antena.",
+ diagWeak:"⚠ Satélites a la vista pero señales muy débiles (SNR<15 dB): antena tapada o interferencia cercana (USB3, SSD, cargador). Aleja el receptor con un alargador USB y despeja el cielo.",
+ diagNoFix:"Buenas señales pero sin fix aún: arranque en frío (descargando almanaque/efemérides). Normal hasta 1–5 min; si cada encendido tarda 10+ min, la pila de respaldo del módulo está agotada y siempre arranca en frío.",
+ diagFix:"✓ FIX",diagGeo:"GPS del dispositivo (navegador) activo.",diagDemo:"Modo demo activo.",
+ aisOff:"AIS desconectado",aisConn:"Conectando a aisstream.io…",aisOn:"AIS en vivo",aisIdle:"Conectado, sin mensajes en la zona (¿radio pequeño o zona sin cobertura terrestre?)",
+ aisErr:"Error/cierre del socket — reintentando. Si es inmediato: clave API inválida.",lastMsg:"últ. msg"},
+en:{subtitle:"Live AIS situational display — NOT for navigation",
+ noteSerial:"VK-162 & u-blox NMEA. Chrome/Edge/Opera or Firefox 151+. Linux: user in dialout group.",
+ noteAis:"Key is stored only in this browser (localStorage). Free key: aisstream.io",
+ noteHdg:"HDG=COG (no compass). SEA/GND stabilisation unavailable without heading sensor.",
+ noteClick:"Click target: select · Shift+click: EBL/VRM",lblRadius:"Subscr. radius",lblDemoTr:"Demo traffic",
+ mDepth:"DEPTH SOUNDER",depthAlarm:"Shallow alarm (m)",depthOffset:"Transducer offset (m)",noteDepth:"Reads DBT/DPT/DBK sentences (any NMEA0183 sounder or NMEA2000→0183 gateway). Offset: + = waterline depth, − = below-keel.",
+ footData:"AIS: aisstream.io · Charts: © OpenStreetMap contributors · OpenSeaMap (ODbL)",footDisc:"Disclaimer",
+ discTitle:"⚠ SITUATIONAL AWARENESS AID — NOT FOR NAVIGATION",discOk:"I UNDERSTAND",
+ disc:"This application is a situational-awareness and training aid ONLY. It is NOT an approved navigation system, NOT an ARPA, and NOT a substitute for a proper lookout, radar, or certified equipment. AIS shows only vessels that transmit AIS: small craft, drifting objects and vessels with AIS off are INVISIBLE here. Position, chart and traffic data may be delayed, incomplete or wrong. Charts (OSM/OpenSeaMap, ODbL) are not verified for navigation. The author accepts no liability. Keep watch. Follow COLREGs.",
+ diagIdle:"Waiting for GPS source…",diagOpen:"Port open, waiting for data…",
+ diagNoBytes:"⚠ No data from port: try other baud rates (4800/38400/115200) and check permissions (dialout group; stop gpsd/ModemManager: sudo systemctl stop gpsd ModemManager).",
+ diagOpenFail:"⚠ The OS refused to open the port. On Debian, in order: 1) permissions: sudo usermod -a -G dialout $USER then log out and back in; 2) free the port: sudo systemctl stop ModemManager gpsd.socket gpsd; 3) if the port vanishes on plug-in: sudo apt purge brltty; 4) see who holds it: sudo fuser -v /dev/ttyUSB0; 5) use apt/.deb Chrome/Chromium — Snap/Flatpak builds block serial ports. Then unplug/replug the GPS and retry.",
+ diagNoNMEA:"⚠ Bytes arriving but not valid NMEA: wrong baud rate or receiver in UBX binary mode. Try the baud buttons; if it persists, reconfigure to NMEA with u-center.",
+ diagNoSats:"⚠ Valid NMEA but 0 satellites in view after 30 s: receiver hears nothing. Cause #1: USB 3.0 interference (USB3 noise lands on 1575 MHz and jams u-blox). Use a USB 2.0 port or a 1–2 m extension cable away from the laptop. Also check open sky above the antenna.",
+ diagWeak:"⚠ Satellites in view but very weak signals (SNR<15 dB): antenna covered or nearby interference (USB3, SSD, charger). Move the receiver away on a USB extension and clear the sky view.",
+ diagNoFix:"Good signals but no fix yet: cold start (downloading almanac/ephemeris). Normal up to 1–5 min; if every power-up takes 10+ min the module's backup battery is dead and it always cold-starts.",
+ diagFix:"✓ FIX",diagGeo:"Device GPS (browser) active.",diagDemo:"Demo mode active.",
+ aisOff:"AIS disconnected",aisConn:"Connecting to aisstream.io…",aisOn:"AIS live",aisIdle:"Connected, no messages in area (small radius or no terrestrial coverage?)",
+ aisErr:"Socket error/closed — retrying. If immediate: invalid API key.",lastMsg:"last msg"},
+de:{subtitle:"Live-AIS-Lagedarstellung — NICHT zur Navigation",
+ noteSerial:"VK-162 & u-blox NMEA. Chrome/Edge/Opera oder Firefox 151+. Linux: Nutzer in Gruppe dialout.",
+ noteAis:"Der Schlüssel wird nur in diesem Browser gespeichert (localStorage). Gratis-Key: aisstream.io",
+ noteHdg:"HDG=COG (kein Kompass). SEA/GND-Stabilisierung ohne Kurssensor nicht verfügbar.",
+ noteClick:"Klick auf Ziel: auswählen · Umschalt+Klick: EBL/VRM",lblRadius:"Abo-Radius",lblDemoTr:"Demo-Verkehr",
+ mDepth:"ECHOLOT",depthAlarm:"Flachwasser-Alarm (m)",depthOffset:"Geber-Offset (m)",noteDepth:"Liest DBT/DPT/DBK-Sätze (jedes NMEA0183-Echolot oder NMEA2000→0183-Gateway). Offset: + = Tiefe ab Wasserlinie, − = unter Kiel.",
+ footData:"AIS: aisstream.io · Karten: © OpenStreetMap-Mitwirkende · OpenSeaMap (ODbL)",footDisc:"Haftungsausschluss",
+ discTitle:"⚠ LAGEBILD-HILFE — NICHT ZUR NAVIGATION",discOk:"VERSTANDEN",
+ disc:"Diese Anwendung ist NUR eine Lagebild- und Übungshilfe. Sie ist KEIN zugelassenes Navigationssystem, KEIN ARPA und KEIN Ersatz für Ausguck, Radar oder zugelassene Ausrüstung. AIS zeigt nur Schiffe, die AIS senden: Kleinfahrzeuge, treibende Objekte und Schiffe ohne AIS sind hier UNSICHTBAR. Position, Karte und Verkehrsdaten können verzögert, unvollständig oder falsch sein. Karten (OSM/OpenSeaMap, ODbL) sind nicht zur Navigation geprüft. Der Autor übernimmt keine Haftung. Ausguck halten. KVR beachten.",
+ diagIdle:"Warte auf GPS-Quelle…",diagOpen:"Port offen, warte auf Daten…",
+ diagNoBytes:"⚠ Keine Daten vom Port: andere Baudraten testen (4800/38400/115200) und Rechte prüfen (Gruppe dialout; gpsd/ModemManager stoppen: sudo systemctl stop gpsd ModemManager).",
+ diagOpenFail:"⚠ Das System hat das Öffnen des Ports verweigert. Unter Debian der Reihe nach: 1) Rechte: sudo usermod -a -G dialout $USER, dann ab- und wieder anmelden; 2) Port freigeben: sudo systemctl stop ModemManager gpsd.socket gpsd; 3) verschwindet der Port beim Anstecken: sudo apt purge brltty; 4) Belegung prüfen: sudo fuser -v /dev/ttyUSB0; 5) Chrome/Chromium aus apt/.deb nutzen — Snap/Flatpak blockiert serielle Ports. Danach GPS ab-/anstecken und erneut versuchen.",
+ diagNoNMEA:"⚠ Bytes kommen an, aber kein gültiges NMEA: falsche Baudrate oder Empfänger im UBX-Binärmodus. Baud-Tasten testen; sonst mit u-center auf NMEA umstellen.",
+ diagNoSats:"⚠ Gültiges NMEA, aber nach 30 s 0 Satelliten in Sicht: der Empfänger hört nichts. Ursache Nr. 1: USB-3.0-Störung (USB3-Rauschen liegt auf 1575 MHz und blockiert u-blox). USB-2.0-Port oder 1–2 m Verlängerung abseits des Laptops nutzen. Freien Himmel über der Antenne prüfen.",
+ diagWeak:"⚠ Satelliten in Sicht, aber sehr schwache Signale (SNR<15 dB): Antenne verdeckt oder Störung in der Nähe (USB3, SSD, Netzteil). Empfänger per USB-Verlängerung absetzen.",
+ diagNoFix:"Gute Signale, aber noch kein Fix: Kaltstart (Almanach/Ephemeriden laden). Bis 1–5 min normal; dauert jeder Start 10+ min, ist die Pufferbatterie des Moduls leer.",
+ diagFix:"✓ FIX",diagGeo:"Geräte-GPS (Browser) aktiv.",diagDemo:"Demo-Modus aktiv.",
+ aisOff:"AIS getrennt",aisConn:"Verbinde mit aisstream.io…",aisOn:"AIS live",aisIdle:"Verbunden, keine Meldungen im Gebiet (Radius klein oder keine Landabdeckung?)",
+ aisErr:"Socket-Fehler/geschlossen — neuer Versuch. Sofortiges Schließen: API-Key ungültig.",lastMsg:"letzte Meldung"}};
+let lang=localStorage.getItem('arpa.lang')||'de';
+const T=k=>(L[lang]&&L[lang][k])||L.en[k]||k;
+function applyLang(){
+  document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=T(el.dataset.i18n)});
+  $('discText').textContent=T('disc');
+  document.querySelectorAll('#langBox [data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));}
+
+/* ---------- estado ---------- */
+const S={src:null,lat:null,lon:null,cog:0,sog:0,fix:false,fixQ:0,hdop:null,alt:null,
+ satsUsed:0,tSrcStart:0,ttff:null,
+ depth:null,depthT:0,depthMin:null,depthMax:null,depthPrev:null,depthTrend:0,wTemp:null,
+ depthAlarmLo:+(localStorage.getItem('arpa.dAl')||3),depthOffset:+(localStorage.getItem('arpa.dOff')||0),
+ range:+(localStorage.getItem('arpa.range')||0.75),
+ vecMode:localStorage.getItem('arpa.vec')||'TRUE',
+ vecMin:+(localStorage.getItem('arpa.vecMin')||6),
+ trails:localStorage.getItem('arpa.trails')!=='false',
+ chart:localStorage.getItem('arpa.chart')!=='false',
+ cpaLim:+(localStorage.getItem('arpa.cpa')||1),
+ tcpaLim:+(localStorage.getItem('arpa.tcpa')||15),
+ baud:+(localStorage.getItem('arpa.baud')||9600),
+ radius:+(localStorage.getItem('arpa.radius')||25),
+ snd:false,sel:null,ebl:null,demoTraffic:false};
+const SATS=new Map();      // clave "G12" → {sys,prn,el,az,snr,used,t}
+const GSA_USED=new Set();
+const stats={bytes:0,lines:0,valid:0,gga:0,rmc:0,gsv:0,gsa:0,lastByte:0,lastValid:0,lastGsv:0,firstData:0};
+const nmeaLog=[];
+
+/* ---------- NMEA ---------- */
+function nmeaOK(s){
+  const i=s.indexOf('*');if(i<0||s[0]!=='$')return false;
+  let c=0;for(let k=1;k<i;k++)c^=s.charCodeAt(k);
+  return c===parseInt(s.slice(i+1,i+3),16);}
+const SYS={GP:'G',GL:'R',GA:'E',GB:'B',BD:'B',GQ:'Q',GN:'N'};
+function parseNMEA(line){
+  line=line.trim();if(!line)return;
+  stats.lines++;
+  if(!nmeaOK(line))return;
+  stats.valid++;stats.lastValid=Date.now();
+  nmeaLog.push(line);if(nmeaLog.length>8)nmeaLog.shift();
+  const f=line.slice(1,line.indexOf('*')).split(',');
+  const talker=f[0].slice(0,2),type=f[0].slice(2);
+  if(type==='GGA'){stats.gga++;
+    const q=+f[6]||0;
+    if(f[2]&&f[4]){S.lat=dm2d(f[2],f[3]);S.lon=dm2d(f[4],f[5]);}
+    S.fixQ=q;S.satsUsed=+f[7]||0;S.hdop=f[8]?+f[8]:null;S.alt=f[9]?+f[9]:null;
+    const had=S.fix;S.fix=q>0&&f[2]!=='';
+    if(S.fix&&!had&&S.ttff===null)S.ttff=Math.round((Date.now()-S.tSrcStart)/1000);
+    if(S.fix)onOwnPos();}
+  else if(type==='RMC'){stats.rmc++;
+    if(f[2]==='A'&&f[3]&&f[5]){S.lat=dm2d(f[3],f[4]);S.lon=dm2d(f[5],f[6]);S.fix=true;
+      if(S.ttff===null)S.ttff=Math.round((Date.now()-S.tSrcStart)/1000);}
+    if(f[7])S.sog=+f[7];if(f[8])S.cog=+f[8];
+    if(S.fix)onOwnPos();}
+  else if(type==='GSV'){stats.gsv++;stats.lastGsv=Date.now();
+    const sys=SYS[talker]||'G';
+    for(let i=4;i+3<f.length;i+=4){
+      const prn=f[i];if(!prn)continue;
+      const key=sys+prn;
+      SATS.set(key,{sys,prn:+prn,el:+f[i+1]||0,az:+f[i+2]||0,
+        snr:f[i+3]===''?null:+f[i+3],used:GSA_USED.has(key)||GSA_USED.has('N'+prn),t:Date.now()});}}
+  else if(type==='GSA'){stats.gsa++;
+    const sys=SYS[talker]||'N';
+    for(let i=3;i<15;i++)if(f[i])GSA_USED.add(sys==='N'?'N'+f[i]:sys+f[i]);
+    if(f[16])S.hdop=+f[16];
+    if(GSA_USED.size>60)GSA_USED.clear();}
+  else if(type==='VTG'){if(f[1])S.cog=+f[1];if(f[5])S.sog=+f[5];}
+  /* ---- ecosonda / depth sounder ---- */
+  else if(type==='DPT'){stats.dpt=(stats.dpt||0)+1;   // $--DPT,depth_m,offset_m,max_range
+    if(f[1]!==''&&f[1]!=null){const off=f[2]!==''?+f[2]:0;applyDepth(+f[1]+off+S.depthOffset);}}
+  else if(type==='DBT'){stats.dbt=(stats.dbt||0)+1;   // $--DBT,ft,f,m,M,fath,F  (prefer metres field 3)
+    let d=null;if(f[3]!=='')d=+f[3];else if(f[1]!=='')d=+f[1]*0.3048;else if(f[5]!=='')d=+f[5]*1.8288;
+    if(d!=null&&isFinite(d))applyDepth(d+S.depthOffset);}
+  else if(type==='DBK'||type==='DBS'){ // depth below keel / surface (same layout as DBT)
+    let d=null;if(f[3]!=='')d=+f[3];else if(f[1]!=='')d=+f[1]*0.3048;
+    if(d!=null&&isFinite(d))applyDepth(d+S.depthOffset);}
+  else if(type==='MTW'){if(f[1]!=='')S.wTemp=+f[1];}   // $--MTW,temp,C
+}
+function applyDepth(d){
+  if(!isFinite(d)||d<0||d>2000)return;
+  const now=Date.now();
+  if(S.depthPrev!=null){const dd=d-S.depthPrev;
+    S.depthTrend=Math.abs(dd)<0.15?0:(dd>0?1:-1);}   // ▲ deepening ▼ shoaling
+  S.depthPrev=d;S.depth=d;S.depthT=now;
+  S.depthMin=S.depthMin==null?d:Math.min(S.depthMin,d);
+  S.depthMax=S.depthMax==null?d:Math.max(S.depthMax,d);
+  S.depthHist=S.depthHist||[];
+  if(!S.depthHist.length||now-S.depthHist[S.depthHist.length-1].t>800){
+    S.depthHist.push({d,t:now});if(S.depthHist.length>240)S.depthHist.shift();}
+  // shallow-water alarm
+  if(S.depthAlarmLo>0&&d<S.depthAlarmLo){if(!depthAlarmOn){depthAlarmOn=true;}}
+  else depthAlarmOn=false;
+}
+function dm2d(v,hemi){
+  const d=Math.floor(+v/100),m=+v-d*100;
+  let r=d+m/60;if(hemi==='S'||hemi==='W')r=-r;return r;}
+
+/* ---------- fuente: puerto serie (Web Serial) ---------- */
+let port=null,reader=null,serialAbort=false;
+async function startSerial(){
+  stopSources();S.src='serial';S.tSrcStart=Date.now();S.ttff=null;
+  Object.assign(stats,{bytes:0,lines:0,valid:0,gga:0,rmc:0,gsv:0,gsa:0,lastByte:0,lastValid:0,lastGsv:0,firstData:0});
+  SATS.clear();GSA_USED.clear();
+  markSrc('srcSerial');
+  if(!('serial' in navigator)){diag('err','Web Serial no disponible en este navegador.');return;}
+  try{
+    port=await navigator.serial.requestPort();
+    try{
+      await port.open({baudRate:S.baud,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+    }catch(e1){ // reintento: ModemManager sondea el puerto al conectar y lo suelta tras ~1 s
+      diag('warn','Serial: retry…');
+      await new Promise(r=>setTimeout(r,1200));
+      await port.open({baudRate:S.baud,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+    }
+    diag('','diagOpen',true);
+    serialAbort=false;
+    readLoop();
+  }catch(e){diag('err','Serial: '+e.message+'\n'+T('diagOpenFail'));S.src=null;}
+}
+async function readLoop(){
+  const dec=new TextDecoder();let buf='';
+  while(port&&port.readable&&!serialAbort){
+    reader=port.readable.getReader();
+    try{
+      for(;;){
+        const {value,done}=await reader.read();
+        if(done)break;
+        if(value&&value.length){
+          stats.bytes+=value.length;stats.lastByte=Date.now();
+          if(!stats.firstData)stats.firstData=Date.now();
+          buf+=dec.decode(value,{stream:true});
+          let i;
+          while((i=buf.indexOf('\n'))>=0){parseNMEA(buf.slice(0,i));buf=buf.slice(i+1);}
+          if(buf.length>4096)buf=buf.slice(-512);}}
+    }catch(e){}
+    finally{try{reader.releaseLock()}catch(e){}}
+  }
+}
+async function restartBaud(){
+  if(S.src!=='serial'||!port)return;
+  serialAbort=true;try{await reader.cancel()}catch(e){}
+  try{await port.close()}catch(e){}
+  try{
+    await port.open({baudRate:S.baud,dataBits:8,stopBits:1,parity:'none',flowControl:'none'});
+    Object.assign(stats,{bytes:0,lines:0,valid:0,lastByte:0,lastValid:0,firstData:0});
+    serialAbort=false;readLoop();
+  }catch(e){diag('err','Serial: '+e.message)}
+}
+function stopSources(){
+  serialAbort=true;
+  if(reader)try{reader.cancel()}catch(e){}
+  if(port){try{port.close()}catch(e){}port=null;}
+  if(geoId!=null){navigator.geolocation.clearWatch(geoId);geoId=null;}
+  demoOn=false;
+  S.fix=false;}
+
+/* ---------- fuente: GPS del dispositivo ---------- */
+let geoId=null,lastGeo=null;
+function startGeo(){
+  stopSources();S.src='geo';S.tSrcStart=Date.now();S.ttff=null;SATS.clear();
+  markSrc('srcGeo');
+  geoId=navigator.geolocation.watchPosition(p=>{
+    const c=p.coords;
+    if(lastGeo){
+      const dt=(p.timestamp-lastGeo.timestamp)/1000;
+      if(dt>0.5){
+        const d=distNm(lastGeo.coords.latitude,lastGeo.coords.longitude,c.latitude,c.longitude);
+        const sg=d/(dt/3600);
+        if(sg<60){S.sog=sg;if(d>0.002)S.cog=brgTo(lastGeo.coords.latitude,lastGeo.coords.longitude,c.latitude,c.longitude);}}}
+    lastGeo=p;
+    S.lat=c.latitude;S.lon=c.longitude;S.hdop=c.accuracy?+(c.accuracy/5).toFixed(1):null;
+    if(!S.fix&&S.ttff===null)S.ttff=Math.round((Date.now()-S.tSrcStart)/1000);
+    S.fix=true;S.fixQ=1;S.satsUsed=0;
+    onOwnPos();
+  },e=>{diag('err','Geolocation: '+e.message)},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+  diag('ok','diagGeo',true);}
+
+/* ---------- fuente: demo ---------- */
+let demoOn=false,demoT=0;
+function startDemo(){
+  stopSources();S.src='demo';S.tSrcStart=Date.now();S.ttff=1;SATS.clear();
+  markSrc('srcDemo');
+  demoOn=true;S.fix=true;S.fixQ=1;S.satsUsed=9;S.hdop=1.1;
+  S.lat=53.5447;S.lon=9.9666;S.cog=285;S.sog=4.5;
+  // constelación demo para el skyplot
+  const demo=[['G',5,72,40,44,1],['G',13,55,120,41,1],['G',15,38,200,38,1],['G',18,20,300,33,1],['G',23,64,20,45,1],
+   ['R',7,50,90,36,1],['R',9,30,250,30,1],['E',3,60,160,42,1],['E',8,25,330,28,0],['B',20,44,60,35,1],['G',29,10,140,18,0]];
+  for(const d of demo)SATS.set(d[0]+d[1],{sys:d[0],prn:d[1],el:d[2],az:d[3],snr:d[4],used:!!d[5],t:Date.now()});
+  diag('ok','diagDemo',true);
+  onOwnPos();}
+function markSrc(id){
+  ['srcSerial','srcGeo','srcDemo'].forEach(x=>$(x).classList.toggle('on',x===id));}
+
+/* ---------- diagnóstico GPS guiado ---------- */
+function diag(cls,msg,i18n){
+  const el=$('gpsDiag');el.className=cls?cls:'';
+  el.style.whiteSpace='pre-line';el.textContent=i18n?T(msg):msg;}
+function gpsWatchdog(){
+  const now=Date.now();
+  if(S.src==='serial'&&port){
+    const inView=[...SATS.values()].filter(s=>now-s.t<12000);
+    if(S.fix){diag('ok',T('diagFix')+' '+(S.fixQ===2?'DGPS':'3D')+' · '+S.satsUsed+' sats · HDOP '+(S.hdop??'—')+(S.ttff!==null?' · TTFF '+S.ttff+'s':''));}
+    else if(!stats.firstData&&now-S.tSrcStart>3500)diag('err','diagNoBytes',true);
+    else if(stats.firstData&&now-stats.lastValid>3500)diag('err','diagNoNMEA',true);
+    else if(stats.valid>5&&inView.length===0&&now-S.tSrcStart>30000)diag('err','diagNoSats',true);
+    else if(inView.length>0&&inView.every(s=>(s.snr||0)<15)&&now-S.tSrcStart>25000)diag('','diagWeak',true);
+    else if(inView.some(s=>(s.snr||0)>=25)&&!S.fix&&now-S.tSrcStart>60000)diag('','diagNoFix',true);
+    else if(!stats.firstData)diag('','diagOpen',true);
+  }
+  // LED
+  const led=$('ledGps');
+  led.className='led '+(S.fix?'on':(S.src?'warn':''));
+}
+
+/* ---------- skyplot + barras SNR ---------- */
+function isUsed(s){const p=String(s.prn).padStart(2,'0');
+  return s.used||GSA_USED.has(s.sys+p)||GSA_USED.has('N'+p)||GSA_USED.has(s.sys+s.prn)||GSA_USED.has('N'+s.prn);}
+const SYS_COL={G:'#f0a830',R:'#3fd0d4',E:'#49e06a',B:'#c47f3a',Q:'#9f7fd4',N:'#cfd6e0'};
+const sky=$('skyCv'),skx=sky.getContext('2d');
+function drawSky(){
+  const w=sky.width,c=w/2,R0=c-10;
+  skx.clearRect(0,0,w,w);
+  skx.strokeStyle='#1d2634';skx.fillStyle='#6b7688';skx.font='8px monospace';skx.textAlign='center';
+  for(const e of[0,30,60]){const r=R0*(90-e)/90;
+    skx.beginPath();skx.arc(c,c,r,0,7);skx.stroke();
+    if(e)skx.fillText(e+'°',c+4,c-r+8);}
+  skx.beginPath();skx.moveTo(c-R0,c);skx.lineTo(c+R0,c);skx.moveTo(c,c-R0);skx.lineTo(c,c+R0);skx.stroke();
+  skx.fillStyle='#8a94a6';
+  skx.fillText('N',c,10);skx.fillText('S',c,w-4);skx.fillText('E',w-7,c+3);skx.fillText('W',8,c+3);
+  const now=Date.now();
+  let inView=0,used=0;
+  for(const s of SATS.values()){
+    if(now-s.t>12000)continue;
+    inView++;const uu=isUsed(s);if(uu)used++;
+    const r=R0*(90-clamp(s.el,0,90))/90;
+    const x=c+Math.sin(s.az*RAD)*r,y=c-Math.cos(s.az*RAD)*r;
+    const col=SYS_COL[s.sys]||'#cfd6e0';
+    const snr=s.snr||0;
+    if(snr>0){skx.globalAlpha=clamp(0.25+snr/50,0.3,1);skx.fillStyle=col;
+      skx.beginPath();skx.arc(x,y,uu?4.4:3.4,0,7);skx.fill();skx.globalAlpha=1;
+      if(uu){skx.strokeStyle=col;skx.lineWidth=1;skx.beginPath();skx.arc(x,y,6.4,0,7);skx.stroke();}}
+    else{skx.strokeStyle=col;skx.lineWidth=1;skx.beginPath();skx.arc(x,y,3.2,0,7);skx.stroke();}
+    skx.fillStyle='#8a94a6';skx.font='7px monospace';skx.fillText(s.prn,x,y-6);}
+  // stats + barras
+  const st=$('satStats');
+  if(S.src==='serial'&&!stats.valid)st.textContent='— '+(stats.bytes?'RAW '+stats.bytes+'B':'no data')+' —';
+  else st.innerHTML='<b>'+inView+'</b> in view · <b>'+used+'</b> used'
+    +(S.hdop!=null?' · HDOP <b>'+S.hdop+'</b>':'')
+    +(S.ttff!==null?' · TTFF <b>'+S.ttff+'s</b>':(S.src&&S.src!=='demo'?' · '+Math.round((now-S.tSrcStart)/1000)+'s':''));
+  const bars=[...SATS.values()].filter(s=>now-s.t<12000).sort((a,b)=>(b.snr||0)-(a.snr||0)).slice(0,16);
+  const bx=$('snrBars');bx.innerHTML='';
+  for(const s of bars){
+    const d=document.createElement('div');
+    const snr=s.snr||0;
+    d.className='snrb'+(isUsed(s)?' used':snr<15?' weak':'');
+    d.style.height=clamp(snr/50*100,4,100)+'%';
+    d.style.background=isUsed(s)?SYS_COL[s.sys]:'';
+    d.title=s.sys+s.prn+' · '+snr+' dB';
+    d.innerHTML='<span>'+s.prn+'</span>';
+    bx.appendChild(d);}
+  // monitor NMEA
+  if($('nmeaMon').classList.contains('show'))
+    $('nmeaMon').textContent=nmeaLog.join('\n')||'(sin sentencias NMEA válidas todavía)';
+}
+
+/* ---------- AIS: aisstream.io WebSocket ---------- */
+const TG=new Map();   // MMSI → {lat,lon,sog,cog,hdg,name,last,trail:[]}
+let depthAlarmOn=false;
+const ais={ws:null,want:false,connected:false,msgs:0,lastMsg:0,subLat:null,subLon:null,retry:3};
+function aisSub(){
+  if(!ais.ws||ais.ws.readyState!==1)return;
+  const lat=S.lat??53.545,lon=S.lon??9.97;
+  const dLat=S.radius/60,dLon=S.radius/60/Math.cos(lat*RAD);
+  ais.ws.send(JSON.stringify({
+    APIKey:$('aisKeyInp').value.trim(),
+    BoundingBoxes:[[[lat-dLat,lon-dLon],[lat+dLat,lon+dLon]]],
+    FilterMessageTypes:["PositionReport","StandardClassBPositionReport","ShipStaticData"]}));
+  ais.subLat=lat;ais.subLon=lon;}
+function aisConnect(){
+  const key=$('aisKeyInp').value.trim();
+  if(!key){$('aisNote').textContent=T('noteAis');return;}
+  localStorage.setItem('arpa.aiskey',key);
+  ais.want=true;aisClose(false);
+  $('aisNote').textContent=T('aisConn');
+  try{ais.ws=new WebSocket('wss://stream.aisstream.io/v0/stream');}
+  catch(e){$('aisNote').textContent='WS: '+e.message;return;}
+  ais.ws.onopen=()=>{ais.connected=true;ais.retry=3;aisSub();$('aisBtn').textContent='DISCONNECT AIS';$('aisBtn').classList.add('on');};
+  ais.ws.onmessage=ev=>{
+    ais.msgs++;ais.lastMsg=Date.now();
+    let m;try{m=JSON.parse(ev.data)}catch(e){return}
+    if(m.error){$('aisNote').textContent='aisstream: '+m.error;return;}
+    const md=m.MetaData;if(!md)return;
+    const mmsi=md.MMSI;
+    let t=TG.get(mmsi);
+    if(!t){t={lat:null,lon:null,sog:0,cog:0,hdg:null,name:null,last:0,trail:[]};TG.set(mmsi,t);}
+    if(md.ShipName&&md.ShipName.trim())t.name=md.ShipName.trim();
+    if(m.MessageType==='PositionReport'||m.MessageType==='StandardClassBPositionReport'){
+      const pr=m.Message.PositionReport||m.Message.StandardClassBPositionReport;
+      t.lat=md.latitude??pr.Latitude;t.lon=md.longitude??pr.Longitude;
+      if(pr.Sog!=null&&pr.Sog<102)t.sog=pr.Sog;
+      if(pr.Cog!=null&&pr.Cog<360)t.cog=pr.Cog;
+      if(pr.TrueHeading!=null&&pr.TrueHeading<360)t.hdg=pr.TrueHeading;
+      t.last=Date.now();
+      if(S.trails){const tr=t.trail;
+        if(!tr.length||distNm(tr[tr.length-1][0],tr[tr.length-1][1],t.lat,t.lon)>0.01)tr.push([t.lat,t.lon]);
+        if(tr.length>40)tr.shift();}}
+  };
+  ais.ws.onclose=()=>{ais.connected=false;
+    $('aisBtn').textContent='CONNECT AIS';$('aisBtn').classList.remove('on');
+    if(ais.want){$('aisNote').textContent=T('aisErr');
+      setTimeout(()=>{if(ais.want)aisConnect()},ais.retry*1000);ais.retry=Math.min(30,ais.retry*2);}
+    else $('aisNote').textContent=T('aisOff');};
+  ais.ws.onerror=()=>{};
+}
+function aisClose(final){
+  if(final)ais.want=false;
+  if(ais.ws){try{ais.ws.close()}catch(e){}ais.ws=null;}
+  ais.connected=false;}
+function onOwnPos(){
+  // re-suscripción si nos alejamos del centro del abono
+  if(ais.connected&&ais.subLat!=null){
+    if(distNm(ais.subLat,ais.subLon,S.lat,S.lon)>S.radius*0.3)aisSub();}}
+function aisWatch(){
+  const led=$('ledAis');const now=Date.now();
+  led.className='led '+(ais.connected?(now-ais.lastMsg<30000&&ais.msgs?'on':'warn'):(ais.want?'err':''));
+  if(ais.connected){
+    $('aisNote').textContent=ais.msgs?(T('aisOn')+' · '+ais.msgs+' msg · '+T('lastMsg')+' '+Math.round((now-ais.lastMsg)/1000)+'s'):T('aisIdle');}
+  for(const [k,t] of TG)if(now-t.last>10*60000)TG.delete(k);
+}
+
+/* ---------- demo traffic ---------- */
+const DEMO_TG=[[53.552,9.935,110,12,'ELBE TRADER'],[53.541,9.995,290,8,'BARKASSE HEDI'],
+ [53.548,9.905,95,15,'HALUNDER JET'],[53.536,9.975,75,3,'SY MOEWE'],[53.556,9.958,240,5,'POLIZEI WS3']];
+function demoTraffic(dt){
+  if(!S.demoTraffic)return;
+  DEMO_TG.forEach((d,i)=>{
+    const mmsi=211000000+i;
+    let t=TG.get(mmsi);
+    if(!t){t={lat:d[0],lon:d[1],sog:d[3],cog:d[2],hdg:d[2],name:d[4],last:0,trail:[]};TG.set(mmsi,t);}
+    t.cog=norm360(t.cog+Math.sin(Date.now()/9000+i)*0.3);
+    t.lat+=t.sog*Math.cos(t.cog*RAD)*dt/3600/60;
+    t.lon+=t.sog*Math.sin(t.cog*RAD)*dt/3600/60/Math.cos(t.lat*RAD);
+    t.last=Date.now();
+    if(S.trails){t.trail.push([t.lat,t.lon]);if(t.trail.length>40)t.trail.shift();}});
+}
+
+/* ---------- geometría ---------- */
+function distNm(a,b,c,d){return Math.hypot((c-a),(d-b)*Math.cos(a*RAD))*60}
+function brgTo(a,b,c,d){return norm360(Math.atan2((d-b)*Math.cos(a*RAD),(c-a))/RAD)}
+function cpaTcpa(t){
+  if(S.lat==null||t.lat==null)return {cpa:null,tcpa:null};
+  const cl=Math.cos(S.lat*RAD);
+  const rx=(t.lon-S.lon)*cl*60,ry=(t.lat-S.lat)*60;                 // nm
+  const vx=t.sog*Math.sin(t.cog*RAD)-S.sog*Math.sin(S.cog*RAD);     // kn
+  const vy=t.sog*Math.cos(t.cog*RAD)-S.sog*Math.cos(S.cog*RAD);
+  const v2=vx*vx+vy*vy;
+  if(v2<1e-6)return {cpa:Math.hypot(rx,ry),tcpa:null};
+  const tc=-(rx*vx+ry*vy)/v2;                                        // horas
+  const cx=rx+vx*tc,cy=ry+vy*tc;
+  return {cpa:Math.hypot(cx,cy),tcpa:tc*60};}
+
+/* ---------- carta bajo el PPI (teselas propias, sin Leaflet) ---------- */
+const chartDiv=$('chartDiv');
+const tileImgs=new Map();
+function updateChart(){
+  chartDiv.style.visibility=S.chart?'visible':'hidden';
+  if(!S.chart){return;}
+  // sin fix: centra en última posición conocida o Hamburgo; con fix: cotejada al GPS
+  const cLat=S.lat??53.545,cLon=S.lon??9.966;
+  const D=scopeSize;                                  // px del círculo
+  const mpp=2*S.range*NM/D;
+  let z=Math.round(Math.log2(40075016.7*Math.cos(cLat*RAD)/256/mpp));z=clamp(z,8,18);
+  const scl=(40075016.7*Math.cos(cLat*RAD)/256/Math.pow(2,z))/mpp;  // escala fina
+  const tx=(cLon+180)/360*(1<<z);
+  const r=cLat*RAD,ty=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*(1<<z);
+  const cpx=tx*256,cpy=ty*256;
+  const need=new Set();
+  const half=D/2/scl/256+1;
+  for(let ix=Math.floor(tx-half);ix<=Math.floor(tx+half);ix++)
+  for(let iy=Math.floor(ty-half);iy<=Math.floor(ty+half);iy++){
+    if(iy<0||iy>=(1<<z))continue;                      // fuera del mapa Mercator
+    for(const kind of['b','s']){
+      if(kind==='s'&&z<9)continue;
+      const key=kind+z+'/'+ix+'/'+iy;need.add(key);
+      let im=tileImgs.get(key);
+      if(!im){
+        im=document.createElement('img');im.width=256;im.height=256;
+        im.style.cssText='position:absolute;pointer-events:none;'+(kind==='s'?'z-index:2;':'z-index:1;');
+        im.onerror=()=>{im.style.display='none'};
+        const n=1<<z,wx=((ix%n)+n)%n;
+        im.src=(kind==='b'?'https://tile.openstreetmap.org/':'https://tiles.openseamap.org/seamark/')+z+'/'+wx+'/'+iy+'.png';
+        chartDiv.appendChild(im);tileImgs.set(key,im);}
+      im.style.transform='translate('+((ix*256-cpx)*scl+D/2)+'px,'+((iy*256-cpy)*scl+D/2)+'px) scale('+scl+')';
+      im.style.transformOrigin='0 0';
+      im.dataset.keep='1';}}
+  // purgar SIEMPRE las teselas que ya no tocan (evita restos mal escalados al cambiar de zoom/escala)
+  for(const [k,im] of tileImgs){if(!need.has(k)){im.remove();tileImgs.delete(k);}}
+}
+
+/* ---------- PPI ---------- */
+const cv=$('radarCv'),ctx=cv.getContext('2d');
+const gcv=$('glowCv'),gctx=gcv.getContext('2d');
+let scopeSize=595;
+function sizeScope(){
+  const wrap=$('ppiWrap');
+  const s=Math.floor(Math.min(wrap.clientWidth,wrap.clientHeight)-46);
+  scopeSize=Math.max(300,s);
+  $('scope').style.width=$('scope').style.height=scopeSize+'px';
+  cv.width=cv.height=gcv.width=gcv.height=scopeSize;}
+addEventListener('resize',()=>{sizeScope();updateChart()});
+/* centro efectivo de presentación: fix GPS, o último conocido/Hamburgo sin fix
+   (permite ver carta y tráfico AIS aunque el GPS aún no fije) */
+function ctrLat(){return S.lat!=null?S.lat:53.545}
+function ctrLon(){return S.lon!=null?S.lon:9.966}
+function XY(lat,lon){
+  const cl=Math.cos(ctrLat()*RAD);
+  const dx=(lon-ctrLon())*cl*60,dy=(lat-ctrLat())*60;   // nm E/N
+  const px=scopeSize/2*(dx/S.range),py=-scopeSize/2*(dy/S.range);
+  return [scopeSize/2+px,scopeSize/2+py];}
+let sweep=0;
+function drawPPI(dt){
+  const D=scopeSize,c=D/2;
+  ctx.clearRect(0,0,D,D);
+  // anillos de distancia
+  ctx.strokeStyle='rgba(73,224,106,0.22)';ctx.fillStyle='rgba(120,200,150,0.55)';
+  ctx.font='9px monospace';ctx.textAlign='left';ctx.lineWidth=1;
+  for(let i=1;i<=4;i++){const r=c*i/4;
+    ctx.beginPath();ctx.arc(c,c,r,0,7);ctx.stroke();
+    ctx.fillText((S.range*i/4).toFixed(S.range<1?2:S.range<4?2:1).replace(/\.?0+$/,''),c+3,c-r+10);}
+  // corona de demoras
+  ctx.fillStyle='rgba(150,190,165,0.6)';ctx.textAlign='center';
+  for(let b=0;b<360;b+=10){
+    const a=b*RAD,r1=c-3,r2=b%30?c-8:c-12;
+    ctx.strokeStyle=b%30?'rgba(73,224,106,0.25)':'rgba(73,224,106,0.5)';
+    ctx.beginPath();ctx.moveTo(c+Math.sin(a)*r2,c-Math.cos(a)*r2);
+    ctx.lineTo(c+Math.sin(a)*r1,c-Math.cos(a)*r1);ctx.stroke();
+    if(b%30===0)ctx.fillText(String(b).padStart(3,'0'),c+Math.sin(a)*(c-20),c-Math.cos(a)*(c-20)+3);}
+  if(S.lat==null){
+    ctx.fillStyle='#f0a830';ctx.font='bold 15px monospace';
+    ctx.fillText('NO FIX — AIS ONLY',c,20);}   // sigue pintando blancos AIS sobre la carta
+  // barrido
+  drawSweep(dt);
+  // estelas y blancos
+  const now=Date.now();
+  for(const [mmsi,t] of TG){
+    if(t.lat==null)continue;
+    const [x,y]=XY(t.lat,t.lon);
+    const age=(now-t.last)/1000;
+    const on=x>-30&&x<D+30&&y>-30&&y<D+30;
+    if(S.trails&&on){ctx.fillStyle='rgba(73,224,106,0.28)';
+      for(const p of t.trail){const [px,py]=XY(p[0],p[1]);ctx.fillRect(px-1,py-1,2,2);}}
+    if(!on)continue;
+    const {cpa,tcpa}=cpaTcpa(t);
+    const danger=cpa!=null&&cpa<S.cpaLim&&tcpa!=null&&tcpa>0&&tcpa<S.tcpaLim;
+    const col=danger?'#ff4444':(mmsi===S.sel?'#f0a830':'#49e06a');
+    ctx.save();ctx.translate(x,y);ctx.rotate((t.hdg??t.cog)*RAD);
+    ctx.globalAlpha=age>120?0.35:1;
+    ctx.strokeStyle=col;ctx.fillStyle=danger?'rgba(255,68,68,0.25)':'rgba(73,224,106,0.18)';
+    ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,7);ctx.lineTo(-5,7);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.restore();ctx.globalAlpha=1;
+    // vector
+    let vx,vy;
+    if(S.vecMode==='TRUE'){vx=t.sog*Math.sin(t.cog*RAD);vy=t.sog*Math.cos(t.cog*RAD);}
+    else{vx=t.sog*Math.sin(t.cog*RAD)-S.sog*Math.sin(S.cog*RAD);
+         vy=t.sog*Math.cos(t.cog*RAD)-S.sog*Math.cos(S.cog*RAD);}
+    const k=S.vecMin/60/S.range*(D/2);
+    ctx.strokeStyle=col;ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+vx*k,y-vy*k);ctx.stroke();
+    // etiqueta
+    ctx.fillStyle='rgba(180,220,195,0.85)';ctx.font='9px monospace';ctx.textAlign='left';
+    ctx.fillText(t.name||mmsi,x+8,y-8);}
+  // buque propio (solo con fix real)
+  if(S.lat!=null){
+  ctx.save();ctx.translate(c,c);ctx.rotate(S.cog*RAD);
+  ctx.strokeStyle='#f0a830';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,8);ctx.lineTo(0,4);ctx.lineTo(-6,8);ctx.closePath();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(0,-c*0.98);ctx.stroke();       // línea de proa
+  ctx.restore();
+  // vector propio
+  if(S.vecMode==='TRUE'&&S.sog>0.2){
+    const k=S.vecMin/60/S.range*(D/2);
+    ctx.strokeStyle='rgba(240,168,48,0.8)';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(c,c);
+    ctx.lineTo(c+S.sog*Math.sin(S.cog*RAD)*k,c-S.sog*Math.cos(S.cog*RAD)*k);ctx.stroke();}
+  }
+  // EBL/VRM
+  if(S.ebl){
+    ctx.strokeStyle='rgba(63,208,212,0.85)';ctx.setLineDash([5,4]);ctx.lineWidth=1.2;
+    const a=S.ebl.brg*RAD;
+    ctx.beginPath();ctx.moveTo(c,c);ctx.lineTo(c+Math.sin(a)*c,c-Math.cos(a)*c);ctx.stroke();
+    ctx.beginPath();ctx.arc(c,c,S.ebl.rng/S.range*c,0,7);ctx.stroke();
+    ctx.setLineDash([]);
+    $('hudEbl').textContent='EBL '+String(Math.round(S.ebl.brg)).padStart(3,'0')+'° · VRM '+S.ebl.rng.toFixed(2)+'NM';}
+  else $('hudEbl').textContent='EBL --- · VRM ---';
+}
+function drawSweep(dt){
+  const D=scopeSize,c=D/2;
+  sweep=norm360(sweep+dt*120);
+  // decaimiento fosforescente TRANSPARENTE: borra alfa en vez de pintar encima
+  // (pintar rgba opaco acumulaba y tapaba la carta náutica bajo el PPI)
+  gctx.globalCompositeOperation='destination-out';
+  gctx.fillStyle='rgba(0,0,0,0.10)';gctx.fillRect(0,0,D,D);
+  gctx.globalCompositeOperation='source-over';
+  const a=sweep*RAD;
+  const g=gctx.createLinearGradient(c,c,c+Math.sin(a)*c,c-Math.cos(a)*c);
+  g.addColorStop(0,'rgba(73,224,106,0.0)');g.addColorStop(1,'rgba(73,224,106,0.25)');
+  gctx.strokeStyle=g;gctx.lineWidth=2.5;
+  gctx.beginPath();gctx.moveTo(c,c);gctx.lineTo(c+Math.sin(a)*c,c-Math.cos(a)*c);gctx.stroke();}
+
+/* ---------- selección / EBL ---------- */
+cv.addEventListener('click',e=>{
+  const r=cv.getBoundingClientRect();
+  const x=e.clientX-r.left,y=e.clientY-r.top,c=scopeSize/2;
+  if(e.shiftKey){
+    const dx=x-c,dy=y-c;
+    const brg=norm360(Math.atan2(dx,-dy)/RAD),rng=Math.hypot(dx,dy)/c*S.range;
+    S.ebl=(S.ebl&&Math.abs(angdiff(S.ebl.brg,brg))<3)?null:{brg,rng};
+    return;}
+  let best=null,bd=18;
+  for(const [mmsi,t] of TG){if(t.lat==null)continue;
+    const [px,py]=XY(t.lat,t.lon);
+    const d=Math.hypot(px-x,py-y);
+    if(d<bd){bd=d;best=mmsi;}}
+  S.sel=best;});
+
+/* ---------- tabla y HUD ---------- */
+function fmtB(v){return String(Math.round(v)).padStart(3,'0')+'°'}
+function updateHud(){
+  $('oCog').textContent=fmtB(S.cog);
+  $('oSog').textContent=S.sog.toFixed(1)+'kn';
+  $('oFix').textContent=S.fix?(fmtPos(S.lat,S.lon)):'NO FIX';
+  $('oFix').className=S.fix?'':'d';
+  const inView=[...SATS.values()].filter(s=>Date.now()-s.t<12000).length;
+  $('srcInfo').innerHTML='<b>SRC</b> '+(S.src==='serial'?'USB-NMEA':S.src==='geo'?'DEVICE':S.src==='demo'?'DEMO':'—')
+   +' · '+(S.fix?'<span style="color:var(--echo)">FIX'+(S.fixQ===2?' D':'')+'</span>':'<span style="color:var(--danger)">NO FIX</span>')
+   +'<br>SATS '+S.satsUsed+'/'+inView+' · HDOP '+(S.hdop??'—')
+   +'<br>AIS '+(ais.connected?'<span style="color:var(--echo)">ON</span>':'<span class="d">OFF</span>')
+   +' · '+ais.msgs+' msg · '+TG.size+' tgt'
+   +'<br><span class="d">Range '+S.range+'NM · '+S.vecMode+' '+S.vecMin+'min</span>';
+  // ecosonda
+  const hd=$('hudDepth');
+  if(S.depth!=null){
+    hd.style.display='';
+    const stale=Date.now()-S.depthT>6000;
+    const arrow=S.depthTrend>0?'▲':S.depthTrend<0?'▼':'■';
+    const col=stale?'var(--txt-dim)':(depthAlarmOn?'var(--danger)':'var(--echo)');
+    hd.innerHTML='<b style="color:'+col+';font-size:15px">'+S.depth.toFixed(1)+' m</b> '
+      +'<span style="color:'+col+'">'+arrow+'</span>'
+      +(depthAlarmOn?' <span style="color:var(--danger)">⚠ SHALLOW</span>':'')
+      +'<br><span class="d">min '+(S.depthMin?.toFixed(1)??'—')+' · max '+(S.depthMax?.toFixed(1)??'—')
+      +(S.wTemp!=null?' · '+S.wTemp.toFixed(1)+'°C':'')+'</span>';
+    if(depthAlarmOn&&!stale)depthBeep();
+  } else hd.style.display='none';
+  // seleccionado
+  if(S.sel!=null&&TG.has(S.sel)){
+    const t=TG.get(S.sel);
+    const brg=brgTo(S.lat,S.lon,t.lat,t.lon),rng=distNm(S.lat,S.lon,t.lat,t.lon);
+    const {cpa,tcpa}=cpaTcpa(t);
+    $('selInfo').innerHTML=(t.name||S.sel)+'<br>MMSI '+S.sel
+     +'<br>BRG '+fmtB(brg)+' · RNG '+rng.toFixed(2)+'NM'
+     +'<br>COG '+fmtB(t.cog)+' · SOG '+t.sog.toFixed(1)+'kn'
+     +'<br>CPA '+(cpa!=null?cpa.toFixed(2)+'NM':'—')+' · TCPA '+(tcpa!=null&&tcpa>0?Math.round(tcpa)+"'":'—');}
+  else $('selInfo').innerHTML='<span class="d">— none —</span>';}
+function fmtPos(lat,lon){
+  const f=(v,c)=>{const d=Math.floor(Math.abs(v));const m=(Math.abs(v)-d)*60;
+    return d+'°'+m.toFixed(3)+"'"+c};
+  return f(lat,lat>=0?'N':'S')+' '+f(lon,lon>=0?'E':'W');}
+let alarmActive=false;
+function updateTable(){
+  const tb=$('tgtBody');tb.innerHTML='';
+  alarmActive=false;
+  const rows=[];
+  for(const [mmsi,t] of TG){
+    if(t.lat==null)continue;
+    const rng=distNm(ctrLat(),ctrLon(),t.lat,t.lon);
+    rows.push([mmsi,t,rng]);}
+  rows.sort((a,b)=>a[2]-b[2]);
+  for(const [mmsi,t,rng] of rows.slice(0,14)){
+    const brg=brgTo(ctrLat(),ctrLon(),t.lat,t.lon);
+    const {cpa,tcpa}=cpaTcpa(t);
+    const danger=cpa!=null&&cpa<S.cpaLim&&tcpa!=null&&tcpa>0&&tcpa<S.tcpaLim;
+    if(danger)alarmActive=true;
+    const tr=document.createElement('tr');
+    if(danger)tr.className='danger';
+    if(mmsi===S.sel)tr.style.color='var(--amber)';
+    tr.innerHTML='<td>'+(t.name||mmsi)+'</td><td>'+fmtB(brg)+'</td><td>'+rng.toFixed(2)+'</td>'
+     +'<td>'+fmtB(t.cog)+'</td><td>'+t.sog.toFixed(1)+'</td>'
+     +'<td>'+(cpa!=null?cpa.toFixed(2):'—')+'</td><td>'+(tcpa!=null&&tcpa>0?Math.round(tcpa)+"'":'—')+'</td>';
+    tr.onclick=()=>S.sel=mmsi;
+    tb.appendChild(tr);}
+  if(!rows.length)tb.innerHTML='<tr><td colspan="7" style="color:var(--txt-dim)">— none —</td></tr>';
+  $('alarmLamp').classList.toggle('on',alarmActive);
+  if(alarmActive)beep();}
+
+/* ---------- sonido ---------- */
+let ac=null,lastBeep=0;
+function beep(){
+  if(!S.snd)return;
+  const now=Date.now();if(now-lastBeep<1500)return;lastBeep=now;
+  if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.frequency.value=880;o.type='square';
+  g.gain.setValueAtTime(0.12,ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.35);
+  o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.4);}
+let lastDepthBeep=0;
+function depthBeep(){                       // grave, distinto de la alarma CPA
+  if(!S.snd)return;const now=Date.now();if(now-lastDepthBeep<1200)return;lastDepthBeep=now;
+  if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.frequency.value=330;o.type='sawtooth';
+  g.gain.setValueAtTime(0.14,ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.5);
+  o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+0.55);}
+
+/* ---------- UI ---------- */
+function grp(sel,fn){document.querySelectorAll(sel).forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(sel).forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');fn(b.dataset.v);});}
+grp('.rgBtn',v=>{S.range=+v;localStorage.setItem('arpa.range',v);updateChart();});
+grp('.vmBtn',v=>{S.vecMode=v;localStorage.setItem('arpa.vec',v);});
+grp('.vtBtn',v=>{S.vecMin=+v;localStorage.setItem('arpa.vecMin',v);});
+grp('.trBtn',v=>{S.trails=v==='true';localStorage.setItem('arpa.trails',v);
+  if(!S.trails)for(const t of TG.values())t.trail=[];});
+grp('.chBtn',v=>{S.chart=v==='true';localStorage.setItem('arpa.chart',v);updateChart();});
+grp('.radBtn',v=>{S.radius=+v;localStorage.setItem('arpa.radius',v);aisSub();});
+grp('.dtBtn',v=>{S.demoTraffic=v==='true';
+  if(!S.demoTraffic)for(const k of [...TG.keys()])if(k>=211000000&&k<211000010)TG.delete(k);});
+grp('.bdBtn',v=>{S.baud=+v;localStorage.setItem('arpa.baud',v);restartBaud();});
+document.querySelectorAll('#langBox [data-lang]').forEach(b=>b.onclick=()=>{
+  lang=b.dataset.lang;localStorage.setItem('arpa.lang',lang);applyLang();});
+$('sndBtn').onclick=()=>{S.snd=!S.snd;$('sndBtn').classList.toggle('on',S.snd);if(S.snd)beep();};
+$('srcSerial').onclick=startSerial;
+$('srcGeo').onclick=startGeo;
+$('srcDemo').onclick=startDemo;
+$('aisBtn').onclick=()=>{if(ais.connected||ais.want)aisClose(true),$('aisBtn').textContent='CONNECT AIS',$('aisBtn').classList.remove('on'),$('aisNote').textContent=T('aisOff');else aisConnect();};
+$('nmeaBtn').onclick=()=>{$('nmeaMon').classList.toggle('show');$('nmeaBtn').classList.toggle('on');};
+$('cpaSl').oninput=e=>{S.cpaLim=+e.target.value;$('cpaVal').textContent=S.cpaLim.toFixed(1);localStorage.setItem('arpa.cpa',S.cpaLim);};
+$('tcpaSl').oninput=e=>{S.tcpaLim=+e.target.value;$('tcpaVal').textContent=S.tcpaLim+"'";localStorage.setItem('arpa.tcpa',S.tcpaLim);};
+$('dAlSl').oninput=e=>{S.depthAlarmLo=+e.target.value;$('dAlVal').textContent=S.depthAlarmLo.toFixed(1);localStorage.setItem('arpa.dAl',S.depthAlarmLo);};
+$('dOffSl').oninput=e=>{S.depthOffset=+e.target.value;$('dOffVal').textContent=S.depthOffset.toFixed(1);localStorage.setItem('arpa.dOff',S.depthOffset);};
+$('discBtn').onclick=()=>$('modal').classList.remove('hide');
+$('discOk').onclick=()=>{$('modal').classList.add('hide');localStorage.setItem('arpa.disc','1');};
+
+/* ---------- arranque ---------- */
+(function init(){
+  const key=localStorage.getItem('arpa.aiskey');if(key)$('aisKeyInp').value=key;
+  document.querySelectorAll('.rgBtn').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.range));
+  document.querySelectorAll('.vmBtn').forEach(b=>b.classList.toggle('on',b.dataset.v===S.vecMode));
+  document.querySelectorAll('.vtBtn').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.vecMin));
+  document.querySelectorAll('.trBtn').forEach(b=>b.classList.toggle('on',(b.dataset.v==='true')===S.trails));
+  document.querySelectorAll('.chBtn').forEach(b=>b.classList.toggle('on',(b.dataset.v==='true')===S.chart));
+  document.querySelectorAll('.radBtn').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.radius));
+  document.querySelectorAll('.bdBtn').forEach(b=>b.classList.toggle('on',+b.dataset.v===S.baud));
+  $('cpaSl').value=S.cpaLim;$('cpaVal').textContent=S.cpaLim.toFixed(1);
+  $('tcpaSl').value=S.tcpaLim;$('tcpaVal').textContent=S.tcpaLim+"'";
+  applyLang();
+  if(!localStorage.getItem('arpa.disc'))$('modal').classList.remove('hide');
+  sizeScope();
+  let last=performance.now(),chartT=0,slowT=0;
+  function loop(now){
+    const dt=Math.min(0.1,(now-last)/1000);last=now;
+    demoTraffic(dt);
+    if(demoOn){S.lon+=S.sog*Math.sin(S.cog*RAD)*dt/3600/60/Math.cos(S.lat*RAD);
+      S.lat+=S.sog*Math.cos(S.cog*RAD)*dt/3600/60;
+      // sonda simulada: canal del Elba ~12-16 m con bajos ocasionales
+      demoDepthT=(demoDepthT||0)+dt;
+      const base=11+4*Math.sin(demoDepthT*0.05)+2.5*Math.sin(demoDepthT*0.017);
+      applyDepth(Math.max(1.8,base+(Math.random()-0.5)*0.3));}
+    drawPPI(dt);
+    chartT+=dt;if(chartT>0.5){chartT=0;updateChart();}
+    slowT+=dt;if(slowT>1){slowT=0;
+      gpsWatchdog();aisWatch();drawSky();updateTable();
+      $('clock').textContent=new Date().toUTCString().slice(17,25)+' UTC';}
+    updateHud();
+    requestAnimationFrame(loop);}
+  requestAnimationFrame(loop);
+})();
+
+</script>
+<script id="arpa-bbx-module">
+/* =====================================================================
+   ARPA NAVIGATOR v8 · MÓDULO MULTISONDA + CAJA NEGRA (VDR ligero)
+   © tonyfluxa.top · Tony Fluxá
+   Módulo autocontenido. Se inyecta al final del <body> SIN editar el motor.
+   Envuelve (no reescribe): parseNMEA · applyDepth · onOwnPos · applyLang
+   Lee: S · TG · ais · alarmActive · depthAlarmOn · port · lang · cpaTcpa
+   ===================================================================== */
+(function(){
+'use strict';
+if(window.__BBX__)return;
+const VER='8.0';
+const q=id=>document.getElementById(id);
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem('arpa.'+k);localStorage.setItem('arpa.'+k,String(v));}catch(e){return null;}};
+
+/* corrección defensiva: la v5 usa demoDepthT sin declarar (ReferenceError en modo demo, 'use strict').
+   Si el motor ya la declara con let, esta propiedad queda ensombrecida y no afecta. */
+try{if(!('demoDepthT' in window))window.demoDepthT=0;}catch(e){}
+
+/* ---------- acceso seguro al motor (globales léxicos del script anfitrión) ---------- */
+let FEEDING=false;   // true mientras la multisonda escribe el fondo en el motor
+const H={
+  S:()=>{try{return typeof S!=='undefined'?S:null}catch(e){return null}},
+  TG:()=>{try{return typeof TG!=='undefined'?TG:null}catch(e){return null}},
+  ais:()=>{try{return typeof ais!=='undefined'?ais:null}catch(e){return null}},
+  alarm:()=>{try{return typeof alarmActive!=='undefined'&&!!alarmActive}catch(e){return false}},
+  dAlarm:()=>{try{return typeof depthAlarmOn!=='undefined'&&!!depthAlarmOn}catch(e){return false}},
+  gpsPort:()=>{try{return typeof port!=='undefined'?port:null}catch(e){return null}},
+  lang:()=>{try{if(typeof lang!=='undefined'&&lang)return lang}catch(e){}return ls('lang')||'en'},
+  applyDepth:d=>{FEEDING=true;try{if(typeof applyDepth==='function'){applyDepth(d);return true}}catch(e){}finally{FEEDING=false}return false},
+  cpa:t=>{try{if(typeof cpaTcpa==='function')return cpaTcpa(t)}catch(e){}return {cpa:null,tcpa:null}}
+};
+
+/*<DEC>*/
+/* =====================================================================
+   DECODIFICADOR MULTIFORMATO — puro, sin DOM (testeable en Node)
+   NMEA 0183 · SeaTalk¹ ($STALK) · NMEA 2000 vía 6 pasarelas · Signal K
+   ===================================================================== */
+const DEC=(function(){
+  const st={fmt:new Map(),lines:0,bad:0,frames:0,ngtSeen:0};
+  const mon=[];
+  let sink=null;
+  const now=()=>Date.now();
+  function mark(k){let f=st.fmt.get(k);if(!f){f={n:0,t:0};st.fmt.set(k,f);}f.n++;f.t=now();}
+  function out(o){if(sink){try{sink(o)}catch(e){}}}
+  function pushMon(s){mon.push(s.length>110?s.slice(0,110)+'…':s);if(mon.length>9)mon.shift();}
+  function cs(body){let c=0;for(let i=0;i<body.length;i++)c^=body.charCodeAt(i);return c;}
+  function csCheck(s){const i=s.lastIndexOf('*');if(i<0)return null;const h=s.slice(i+1,i+3);
+    if(!/^[0-9A-Fa-f]{2}$/.test(h))return false;return cs(s.slice(1,i))===parseInt(h,16);}
+  const nv=v=>{if(v==null||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;};
+  function hex(h){if(h==null)return null;h=String(h).replace(/\s+/g,'');
+    if(!h||h.length%2||/[^0-9A-Fa-f]/.test(h))return null;
+    const a=new Uint8Array(h.length/2);for(let i=0;i<a.length;i++)a[i]=parseInt(h.substr(i*2,2),16);return a;}
+  function b64(s){try{const b=atob(String(s).trim());const a=new Uint8Array(b.length);
+    for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}catch(e){return null;}}
+  const u16=(d,i)=>d[i]|(d[i+1]<<8);
+  const i16=(d,i)=>{const v=u16(d,i);return v&0x8000?v-0x10000:v;};
+  const u24=(d,i)=>d[i]|(d[i+1]<<8)|(d[i+2]<<16);
+  const u32=(d,i)=>(d[i]|(d[i+1]<<8)|(d[i+2]<<16)|(d[i+3]<<24))>>>0;
+  const okT=t=>t>-5&&t<45;
+  const K2C=k=>k-273.15,MS2KN=1.9438445;
+
+  /* ---------- NMEA 0183 ---------- */
+  const HOST_OWN=new Set(['DBT','DPT','DBK','DBS','MTW']);   // ya los procesa el motor en el puerto GPS
+  function s0183(s,fromHost){
+    const ok=csCheck(s);
+    if(ok===false){st.bad++;return;}
+    if(ok===null&&fromHost)return;                  // el motor exige checksum; en el puerto sonda se aceptan sondas antiguas sin él
+    const e=s.lastIndexOf('*');
+    const f=s.slice(1,e<0?s.length:e).split(',');
+    const a=f[0]||'';
+    if(a==='PCDIN'){pcdin(f);return;}
+    if(a.length===5&&a.slice(2)==='PGN'){mxpgn(f);return;}
+    if(a.length===5&&a.slice(2)==='ALK'){stalk(f);return;}
+    if(a.length!==5||a[0]==='P')return;
+    const tk=a.slice(0,2),ty=a.slice(2);
+    if(fromHost&&HOST_OWN.has(ty))return;
+    const o={proto:'0183',sub:ty,tk};
+    switch(ty){
+      case 'DPT':{const d=nv(f[1]);if(d==null)return;o.depthT=d;o.off=nv(f[2])||0;o.rank=4;break;}
+      case 'DBT':case 'DBK':case 'DBS':{
+        let d=nv(f[3]);
+        if(d==null){const ft=nv(f[1]);if(ft!=null)d=ft*0.3048;else{const fa=nv(f[5]);if(fa!=null)d=fa*1.8288;}}
+        if(d==null)return;
+        if(ty==='DBT'){o.depthT=d;o.rank=3;}else{o.depthA=d;o.ref=ty==='DBS'?'SURF':'KEEL';o.rank=ty==='DBS'?2:1;}
+        break;}
+      case 'MTW':{const t=nv(f[1]);if(t==null)return;o.temp=(f[2]==='F')?(t-32)/1.8:t;break;}
+      case 'VHW':{let v=nv(f[5]);if(v==null){const k=nv(f[7]);if(k!=null)v=k/1.852;}if(v==null)return;o.stw=v;break;}
+      case 'VLW':{const l=nv(f[1]),t=nv(f[3]);if(l==null&&t==null)return;if(l!=null)o.log=l;if(t!=null)o.trip=t;break;}
+      case 'MDA':{const t=nv(f[7]);if(t==null)return;o.temp=t;break;}
+      case 'XDR':{let hit=false;
+        for(let i=1;i+2<f.length;i+=4){
+          if(f[i]==='C'&&/WATER|WTHI|WTEMP|SEA/i.test(f[i+3]||'')){const t=nv(f[i+1]);
+            if(t!=null){o.temp=(f[i+2]==='F')?(t-32)/1.8:t;hit=true;break;}}}
+        if(!hit)return;break;}
+      default:return;
+    }
+    if(o.temp!=null&&!okT(o.temp)){delete o.temp;if(Object.keys(o).length<=3)return;}
+    mark('NMEA0183 '+ty+' ['+tk+']');out(o);
+  }
+
+  /* ---------- SeaTalk¹ vía puente ($STALK) — referencia T. Knauf ---------- */
+  function stalk(f){
+    const b=f.slice(1).map(x=>parseInt(x,16));
+    if(b.length<3||b.some(x=>!(x>=0&&x<=255)))return;
+    if(b.length<(b[1]&0x0F)+3)return;
+    const o={proto:'ST1',sub:('0'+b[0].toString(16)).slice(-2).toUpperCase()};
+    switch(b[0]){
+      case 0x00:{if((b[2]&0x0F)&4){o.fault=1;break;}o.depthT=(b[3]|(b[4]<<8))/10*0.3048;o.rank=3;break;}
+      case 0x20:o.stw=(b[2]|(b[3]<<8))/10;break;
+      case 0x26:{if(b.length>6&&((b[6]>>4)&4)!==4)return;o.stw=(b[2]|(b[3]<<8))/100;break;}
+      case 0x23:{if((b[1]>>4)&4)return;o.temp=b[2]>127?b[2]-256:b[2];break;}
+      case 0x27:o.temp=((b[2]|(b[3]<<8))-100)/10;break;
+      case 0x25:o.log=(b[2]+b[3]*256+(b[1]>>4)*65536)/10;o.trip=(b[4]+b[5]*256+(b[6]&0x0F)*65536)/100;break;
+      default:return;
+    }
+    if(o.temp!=null&&!okT(o.temp))return;
+    mark('SeaTalk1 '+o.sub);out(o);
+  }
+
+  /* ---------- NMEA 2000 ---------- */
+  const FAST=new Set([128275]);const fpq=new Map();
+  function canFrame(id,d,via){
+    const src=id&0xFF,ps=(id>>>8)&0xFF,pf=(id>>>16)&0xFF,dp=(id>>>24)&3;
+    let pgn=(dp<<16)|(pf<<8);if(pf>=240)pgn|=ps;
+    frame(pgn,src,d,via);}
+  function frame(pgn,src,d,via){
+    if(!d||!d.length)return;st.frames++;
+    if(!FAST.has(pgn)){n2k(pgn,d,src,via);return;}
+    const key=pgn+':'+src,seq=d[0]>>5,fn=d[0]&0x1F;
+    if(fn===0){if(d.length<2)return;const len=d[1];const buf=new Uint8Array(len);
+      const n=Math.min(len,6,d.length-2);buf.set(d.subarray(2,2+n),0);
+      if(n>=len){n2k(pgn,buf,src,via);return;}
+      fpq.set(key,{seq,len,buf,got:n,next:1});return;}
+    const e=fpq.get(key);if(!e||e.seq!==seq||e.next!==fn){fpq.delete(key);return;}
+    const off=6+(fn-1)*7,n=Math.min(7,e.len-off,d.length-1);if(n<=0){fpq.delete(key);return;}
+    e.buf.set(d.subarray(1,1+n),off);e.got+=n;e.next++;
+    if(e.got>=e.len){fpq.delete(key);n2k(pgn,e.buf,src,via);}
+  }
+  function n2k(pgn,d,src,via){
+    const o={proto:'N2K',sub:String(pgn),via,src};
+    switch(pgn){
+      case 128267:{if(d.length<5)return;const v=u32(d,1);if(v===0xFFFFFFFF)return;o.depthT=v*0.01;o.rank=4;
+        if(d.length>=7){const of=i16(d,5);if(of!==32767)o.off=of*0.001;}break;}           // Water Depth
+      case 128259:{if(d.length<3)return;const v=u16(d,1);if(v===0xFFFF)return;o.stw=v*0.01*MS2KN;break;} // Speed
+      case 130310:{if(d.length<3)return;const v=u16(d,1);if(v===0xFFFF)return;o.temp=K2C(v*0.01);break;}
+      case 130311:{if(d.length<4||(d[1]&0x3F)!==0)return;const v=u16(d,2);if(v===0xFFFF)return;o.temp=K2C(v*0.01);break;}
+      case 130312:{if(d.length<5||d[2]!==0)return;const v=u16(d,3);if(v===0xFFFF)return;o.temp=K2C(v*0.01);break;}
+      case 130316:{if(d.length<6||d[2]!==0)return;const v=u24(d,3);if(v===0xFFFFFF)return;o.temp=K2C(v*0.001);break;}
+      case 128275:{if(d.length<14)return;const l=u32(d,6),t=u32(d,10);                  // Distance Log
+        if(l!==0xFFFFFFFF)o.log=l/1852;if(t!==0xFFFFFFFF)o.trip=t/1852;if(o.log==null&&o.trip==null)return;break;}
+      default:return;
+    }
+    if(o.temp!=null&&!okT(o.temp))return;
+    mark('N2K '+pgn+' · '+via);out(o);
+  }
+  function mxpgn(f){                               // ShipModul MiniPlex: datos en orden inverso (último byte primero)
+    if(f.length<4)return;const pgn=parseInt(f[1],16)&0x3FFFF,at=parseInt(f[2],16);
+    if(!(pgn>=0)||!(at>=0)||(at&0x8000))return;
+    const d=hex(f[3]);if(!d)return;d.reverse();frame(pgn,at&0xFF,d,'MXPGN');}
+  function pcdin(f){                               // SeaSmart.Net / Chetco: PGN ya ensamblado, orden normal
+    if(f.length<5)return;const pgn=parseInt(f[1],16)&0x3FFFF,src=parseInt(f[3],16);
+    const d=hex(f[4]);if(!d||!(pgn>=0))return;n2k(pgn,d,src,'PCDIN');}
+  function pdgy(s){                                // Digital Yacht iKonvert: base64
+    const e=s.indexOf('*');const f=(e<0?s:s.slice(0,e)).split(',');
+    let pgn,src=0,data;
+    if(f.length>=7){pgn=+f[1];src=+f[3];data=f[6];}else if(f.length===4){pgn=+f[1];data=f[3];}else return;
+    const d=b64(data);if(!d||!(pgn>0))return;n2k(pgn&0x3FFFF,d,src,'PDGY');}
+
+  /* ---------- enrutador de líneas de texto ---------- */
+  const RE_YD=/^(?:\d{1,2}:\d{2}:\d{2}(?:\.\d+)?\s+)?([RT])\s+([0-9A-Fa-f]{8})((?:\s+[0-9A-Fa-f]{2}){1,8})\s*$/;
+  const RE_AA=/^A\d{6}(?:\.\d+)?\s+([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f])\s+([0-9A-Fa-f]{5,6})\s+(\S+)/;
+  function line(raw,ctx){
+    const s=String(raw).trim();if(!s)return;st.lines++;
+    if(ctx!=='host')pushMon(s);
+    const c=s[0];
+    if(c==='$'){s0183(s,ctx==='host');return;}
+    if(c==='!'){if(s.startsWith('!PDGY'))pdgy(s);return;}
+    let m=RE_YD.exec(s);                           // Yacht Devices RAW
+    if(m){if(m[1]==='T')return;const d=hex(m[3]);if(d)canFrame(parseInt(m[2],16)>>>0,d,'YD-RAW');return;}
+    m=RE_AA.exec(s);                               // Actisense N2K ASCII
+    if(m){const d=hex(m[5]);if(d)n2k(parseInt(m[4],16)&0x3FFFF,d,parseInt(m[1],16),'N2K-ASCII');return;}
+  }
+
+  /* ---------- flujo de bytes: texto + tramas binarias Actisense (DLE STX … DLE ETX) ---------- */
+  let bs=0,fb=[],asc='';
+  function bytes(u8){
+    for(let k=0;k<u8.length;k++){const b=u8[k];
+      if(bs===0){
+        if(b===0x10){bs=1;continue;}
+        if(b===0x0A){line(asc,'port');asc='';}
+        else if(b>=0x20&&b<0x7F)asc+=String.fromCharCode(b);
+        else if(b===0x09)asc+=' ';
+        if(asc.length>512)asc='';
+        continue;}
+      if(bs===1){if(b===0x02){bs=2;fb=[];}else bs=0;continue;}
+      if(bs===2){if(b===0x10)bs=3;else{fb.push(b);if(fb.length>1024)bs=0;}continue;}
+      if(bs===3){if(b===0x10){fb.push(0x10);bs=2;}else if(b===0x03){ngt(fb);bs=0;}
+        else if(b===0x02){fb=[];bs=2;}else bs=0;}
+    }}
+  function ngt(m){
+    if(m.length<3)return;let sum=0;for(const x of m)sum=(sum+x)&0xFF;
+    if(sum!==0){st.bad++;return;}
+    st.ngtSeen=now();
+    const cmd=m[0],len=m[1];if(cmd!==0x93||len<11||m.length<len+3)return;
+    const p=m.slice(2,2+len);
+    const pgn=(p[1]|(p[2]<<8)|(p[3]<<16))&0x3FFFF,src=p[5],dl=p[10];
+    if(11+dl>p.length)return;
+    pushMon('[NGT-1] PGN '+pgn+' src '+src+' len '+dl);
+    n2k(pgn,Uint8Array.from(p.slice(11,11+dl)),src,'NGT-1');}
+  function ngtFrame(cmd,data){                     // construye trama Actisense con escape DLE
+    const body=[cmd,data.length,...data];let s=0;for(const x of body)s=(s+x)&0xFF;body.push((256-s)&0xFF);
+    const o=[0x10,0x02];for(const x of body){o.push(x);if(x===0x10)o.push(0x10);}o.push(0x10,0x03);
+    return Uint8Array.from(o);}
+
+  /* ---------- Signal K (delta JSON, unidades SI) ---------- */
+  function sk(msg){
+    if(!msg||!Array.isArray(msg.updates))return;
+    for(const u of msg.updates){for(const v of (u.values||[])){
+      const p=v&&v.path,x=v&&v.value;if(typeof p!=='string'||typeof x!=='number'||!isFinite(x))continue;
+      const o={proto:'SK',sub:p};
+      if(p==='environment.depth.belowTransducer'){o.depthT=x;o.rank=3;}
+      else if(p==='environment.depth.belowSurface'){o.depthA=x;o.ref='SURF';o.rank=2;}
+      else if(p==='environment.depth.belowKeel'){o.depthA=x;o.ref='KEEL';o.rank=1;}
+      else if(p==='environment.water.temperature'){o.temp=K2C(x);if(!okT(o.temp))continue;}
+      else if(p==='navigation.speedThroughWater'){o.stw=x*MS2KN;}
+      else if(p==='navigation.log'){o.log=x/1852;}
+      else if(p==='navigation.trip.log'){o.trip=x/1852;}
+      else continue;
+      mark('SignalK '+p.split('.').slice(-2).join('.'));out(o);}}}
+
+  /* ---------- autotest con vectores de todas las familias ---------- */
+  function nm(body){return '$'+body+'*'+('0'+cs(body).toString(16).toUpperCase()).slice(-2);}
+  const HX=a=>Array.from(a,x=>('0'+x.toString(16)).slice(-2)).join('').toUpperCase();
+  const HXs=a=>Array.from(a,x=>('0'+x.toString(16)).slice(-2)).join(' ').toUpperCase();
+  const cid=(prio,pgn,src)=>(((prio&7)<<26)|(pgn<<8)|src)>>>0;
+  const B64=a=>btoa(String.fromCharCode(...a));
+  function vectors(){
+    const dep=Uint8Array.from([0x01,0xD2,0x04,0x00,0x00,0x00,0x00,0xFF]);   // 128267: 12.34 m, offset 0
+    const dof=Uint8Array.from([0x01,0xD2,0x04,0x00,0x00,0xF4,0x01,0xFF]);   // 128267: 12.34 m, offset +0.500
+    const tmp=Uint8Array.from([0x01,0x00,0x00,0xC1,0x70,0xFF,0xFF,0xFF]);   // 130312: agua 15.50 °C
+    const spd=Uint8Array.from([0x01,0x04,0x01,0xFF,0xFF,0x00,0xFF,0xFF]);   // 128259: 2.60 m/s
+    const lg=Uint8Array.from([0x4D,0x4E,0,0,0,0,0x70,0xD3,0x02,0x00,0x3C,0x07,0x00,0x00]); // 128275: 100 NM / 1 NM
+    const fp=[[0x40,14,...lg.slice(0,6)],[0x41,...lg.slice(6,13)],[0x42,lg[13],0xFF,0xFF,0xFF,0xFF,0xFF,0xFF]];
+    const yd=(pgn,src,a)=>'12:00:00.000 R '+cid(6,pgn,src).toString(16).toUpperCase().padStart(8,'0')+' '+HXs(a);
+    return [
+      {n:'NMEA 0183 DPT (Garmin · Furuno · Simrad/Lowrance/B&G · Humminbird · Airmar)',in:nm('SDDPT,12.4,0.3,'),exp:{depthT:12.4,off:0.3}},
+      {n:'NMEA 0183 DBT',in:nm('SDDBT,40.7,f,12.4,M,6.8,F'),exp:{depthT:12.4}},
+      {n:'NMEA 0183 DBT sólo pies (sondas antiguas)',in:nm('SDDBT,40.7,f,,M,,F'),exp:{depthT:12.405}},
+      {n:'NMEA 0183 DBT sin checksum (sondas antiguas)',in:'$SDDBT,32.8,f,10.0,M,5.5,F',exp:{depthT:10.0}},
+      {n:'NMEA 0183 DBK (Raymarine/B&G talker II)',in:nm('IIDBK,31.2,f,9.5,M,5.2,F'),exp:{depthA:9.5}},
+      {n:'NMEA 0183 MTW',in:nm('YXMTW,17.5,C'),exp:{temp:17.5}},
+      {n:'NMEA 0183 VHW (corredera)',in:nm('VWVHW,,T,,M,5.2,N,9.6,K'),exp:{stw:5.2}},
+      {n:'NMEA 0183 VLW (millas)',in:nm('IIVLW,1234.5,N,12.3,N'),exp:{log:1234.5,trip:12.3}},
+      {n:'NMEA 0183 XDR temp. agua',in:nm('IIXDR,C,16.8,C,WTHI'),exp:{temp:16.8}},
+      {n:'NMEA 0183 MDA temp. agua',in:nm('WIMDA,29.9,I,1.013,B,18.0,C,15.2,C,,,,,,,,,,,,'),exp:{temp:15.2}},
+      {n:'SeaTalk¹ 00 fondo (Raymarine ST40/ST60 vía puente)',in:nm('STALK,00,02,00,7C,01'),exp:{depthT:11.5824}},
+      {n:'SeaTalk¹ 27 temp. agua',in:nm('STALK,27,01,0E,01'),exp:{temp:17.0}},
+      {n:'SeaTalk¹ 20 velocidad agua',in:nm('STALK,20,01,34,00'),exp:{stw:5.2}},
+      {n:'N2K 128267 · ShipModul MiniPlex $MXPGN',in:nm('MXPGN,01F50B,3823,'+HX(dep.slice().reverse())),exp:{depthT:12.34,off:0}},
+      {n:'N2K 128267 (offset) · SeaSmart $PCDIN',in:nm('PCDIN,01F50B,00000000,23,'+HX(dof)),exp:{depthT:12.34,off:0.5}},
+      {n:'N2K 128267 · Yacht Devices RAW',in:yd(128267,0x23,dep),exp:{depthT:12.34}},
+      {n:'N2K 128267 · Actisense N2K ASCII',in:'A120000.000 23FF3 1F50B '+HX(dep),exp:{depthT:12.34}},
+      {n:'N2K 128267 · Digital Yacht iKonvert !PDGY',in:'!PDGY,128267,3,35,255,0.000,'+B64(dep),exp:{depthT:12.34}},
+      {n:'N2K 128267 · Actisense NGT-1 binario',bin:ngtFrame(0x93,[3,0x0B,0xF5,0x01,0xFF,0x23,0,0,0,0,8,...dep]),exp:{depthT:12.34}},
+      {n:'N2K 130312 temp. mar · $PCDIN',in:nm('PCDIN,01FD08,00000000,23,'+HX(tmp)),exp:{temp:15.5}},
+      {n:'N2K 128259 STW · YD RAW',in:yd(128259,0x23,spd),exp:{stw:5.0540}},
+      {n:'N2K 128275 corredera · fast-packet YD RAW',in:fp.map(a=>yd(128275,0x23,a)),exp:{log:100,trip:1}},
+      {n:'Signal K delta (cualquier marca vía servidor)',sk:{updates:[{values:[{path:'environment.depth.belowTransducer',value:7.5},{path:'environment.water.temperature',value:290.15}]}]},exp:{depthT:7.5,temp:17.0}}
+    ];}
+  function selfTest(){
+    const saved={fmt:new Map(st.fmt),lines:st.lines,bad:st.bad,frames:st.frames,ngt:st.ngtSeen,mon:mon.slice(),bs,fb:fb.slice(),asc};
+    const prev=sink;const res=[];
+    for(const v of vectors()){
+      const got=[];sink=o=>got.push(o);bs=0;fb=[];asc='';
+      try{if(v.bin)bytes(v.bin);else if(v.sk)sk(v.sk);else if(Array.isArray(v.in))v.in.forEach(x=>line(x,'test'));else line(v.in,'test');}catch(e){}
+      const o=Object.assign({},...got);let pass=got.length>0;
+      for(const k in v.exp){if(o[k]==null||Math.abs(o[k]-v.exp[k])>0.01)pass=false;}
+      res.push({n:v.n,pass,got:o});}
+    sink=prev;st.fmt=saved.fmt;st.lines=saved.lines;st.bad=saved.bad;st.frames=saved.frames;st.ngtSeen=saved.ngt;
+    mon.length=0;mon.push(...saved.mon);bs=saved.bs;fb=saved.fb;asc=saved.asc;
+    return res;}
+
+  return {line,bytes,sk,ngtFrame,selfTest,cs,nm,st,mon,setSink:f=>{sink=f;}};
+})();
+/*</DEC>*/
+
+/* =====================================================================
+   i18n propio (claves data-bbx para no chocar con el applyLang del motor)
+   ===================================================================== */
+const BL={
+es:{sTitle:'MULTISONDA · FUENTES DE FONDO',sProf:'Perfil',sPort:'CONECTAR PUERTO SONDA',sPortOff:'DESCONECTAR SONDA',
+ sSk:'SIGNAL K',sMon:'MONITOR',sTest:'AUTOTEST',sNoData:'— sin datos de fondo —',
+ sSame:'Ese es el puerto del GPS. Elige el adaptador USB de la sonda o de la pasarela.',
+ sOpenFail:'No se pudo abrir el puerto de la sonda: ',sNoSerial:'Web Serial no disponible: usa Chrome/Chromium/Edge de escritorio.',
+ sAuto:'Puerto de sonda reconectado automáticamente.',sLost:'Puerto de sonda perdido.',
+ sHook:'Puerto GPS enganchado: SeaTalk/N2K/VHW que lleguen por él también se decodifican.',sHookNo:'No se pudo enganchar el puerto GPS del motor (versión distinta): usa el puerto sonda.',
+ sOk:'decodificadores OK',sPortL:'PUERTO',sFmt:'FORMATOS RECIBIDOS',sNone:'ninguno todavía',
+ sNote:'Formatos: NMEA 0183 (DPT·DBT·DBK·DBS·MTW·VHW·VLW·MDA·XDR, cualquier talker, con o sin checksum) · SeaTalk¹ vía puente ($STALK) · NMEA 2000/SeaTalkNG (PGN 128267 fondo, 128259 STW, 130310/11/12/16 temperatura, 128275 corredera) por Actisense NGT-1, Yacht Devices RAW, MiniPlex $MXPGN, iKonvert !PDGY, SeaSmart $PCDIN y Actisense N2K ASCII · Signal K por WebSocket. No accesibles: sondas de smartphone con protocolo cerrado (Deeper, Striker Cast…) y pasarelas sólo-WiFi (YDWG-02, W2K-1, WLN10…) — el navegador no abre TCP/UDP: pásalas por Signal K.',
+ hAuto:'Auto: todos los formatos se reconocen a la vez; el perfil sólo ajusta baudios y esta ayuda.',
+ h0183:'NMEA 0183 a 4800 baudios con adaptador USB-RS422/232 (FTDI/CH340/Prolific): TX+/TX− de la sonda al RX del adaptador.',
+ hST:'SeaTalk¹ no es RS-232: necesita puente (Raymarine E85001, Digital Yacht ST-NMEA, MiniPlex). Vale su salida convertida (DPT/DBT) o cruda $STALK.',
+ hN2K:'NMEA 2000/SeaTalkNG por pasarela USB. Se decodifican fondo, temperatura, STW y corredera; el resto se ignora.',
+ hNGT:'Actisense NGT-1 binario (115200; firmware ≥2.500 puede ir a 230400). Al conectar se le envía la orden «recibir todos los PGN».',
+ hDY:'iKonvert en modo RAW (!PDGY). Si no llegan datos prueba 230400 y 115200.',
+ hMux:'Multiplexor NMEA 0183 de alta velocidad (38400) con sonda y otros instrumentos mezclados.',
+ hSK:'Servidor Signal K (OpenPlotter/Raspberry): universal, cualquier marca que el servidor lea. Pulsa SIGNAL K con la URL de abajo.',
+ bTitle:'CAJA NEGRA · VDR',bRec:'Registrador',bMic:'Micrófono',bDev:'Entrada',bIv:'Intervalo',bRetN:'Conservar nav.',bRetA:'Conservar audio',
+ bExp:'Exportar',bMark:'⚑ MARCA',bMarkPh:'nota del evento (opcional)',bWipe:'BORRAR TODA LA CAJA NEGRA',
+ bWipeQ:'¿Borrar TODOS los registros de navegación, fondo, eventos y audio de la caja negra? No se puede deshacer.',
+ bSegs:'AUDIO GRABADO',bNoSeg:'— sin audio grabado —',bLive:'en curso',bAll:'todo',
+ stRec:'GRABANDO',stSb:'EN ESPERA · sin fuente',stOff:'DESACTIVADA',stNoDb:'SIN ALMACENAMIENTO',
+ aRec:'grabando',aOff:'apagado',aDen:'permiso denegado',aNoMic:'sin micrófono',aNoSup:'no soportado',aLost:'perdido · reintentando',aWait:'pidiendo permiso…',
+ kRecs:'registros',kFrom:'desde',kEvt:'eventos',kSeg:'segm. audio',kStore:'almacén',kLast:'últ.',
+ bNote:'Graba sólo en este navegador (IndexedDB; nada sale del equipo): posición, rumbo, velocidad, fix, satélites, fondo, temperatura, STW, alarmas CPA y de bajos, blancos AIS cada 30 s, eventos y audio del micrófono en segmentos de 10 min. Grabar conversaciones sin conocimiento de los presentes puede ser delito (DE: §201 StGB): avisa a tripulación e invitados. Mientras graba audio se ve ● REC.',
+ discAdd:' CAJA NEGRA: sus registros de navegación y audio se guardan sólo en este navegador y no tienen valor de VDR homologado; grabar audio exige informar a las personas a bordo.'},
+en:{sTitle:'MULTI-SOUNDER · DEPTH SOURCES',sProf:'Profile',sPort:'CONNECT SOUNDER PORT',sPortOff:'DISCONNECT SOUNDER',
+ sSk:'SIGNAL K',sMon:'MONITOR',sTest:'SELF-TEST',sNoData:'— no depth data —',
+ sSame:'That is the GPS port. Pick the sounder or gateway USB adapter.',
+ sOpenFail:'Could not open the sounder port: ',sNoSerial:'Web Serial unavailable: use desktop Chrome/Chromium/Edge.',
+ sAuto:'Sounder port reconnected automatically.',sLost:'Sounder port lost.',
+ sHook:'GPS port hooked: SeaTalk/N2K/VHW arriving on it are decoded too.',sHookNo:'Could not hook the engine GPS port (different version): use the sounder port.',
+ sOk:'decoders OK',sPortL:'PORT',sFmt:'FORMATS RECEIVED',sNone:'none yet',
+ sNote:'Formats: NMEA 0183 (DPT·DBT·DBK·DBS·MTW·VHW·VLW·MDA·XDR, any talker, with or without checksum) · SeaTalk¹ via bridge ($STALK) · NMEA 2000/SeaTalkNG (PGN 128267 depth, 128259 STW, 130310/11/12/16 temperature, 128275 log) via Actisense NGT-1, Yacht Devices RAW, MiniPlex $MXPGN, iKonvert !PDGY, SeaSmart $PCDIN and Actisense N2K ASCII · Signal K over WebSocket. Not reachable: smartphone sounders with closed protocols (Deeper, Striker Cast…) and WiFi-only gateways (YDWG-02, W2K-1, WLN10…) — browsers cannot open TCP/UDP: route them through Signal K.',
+ hAuto:'Auto: every format is recognised at once; the profile only sets baud rate and this hint.',
+ h0183:'NMEA 0183 at 4800 baud via USB-RS422/232 adapter (FTDI/CH340/Prolific): sounder TX+/TX− to adapter RX.',
+ hST:'SeaTalk¹ is not RS-232: it needs a bridge (Raymarine E85001, Digital Yacht ST-NMEA, MiniPlex). Its converted output (DPT/DBT) or raw $STALK both work.',
+ hN2K:'NMEA 2000/SeaTalkNG via USB gateway. Depth, temperature, STW and log are decoded; everything else is ignored.',
+ hNGT:'Actisense NGT-1 binary (115200; firmware ≥2.500 may use 230400). On connect it is sent the "receive all PGNs" command.',
+ hDY:'iKonvert in RAW mode (!PDGY). If nothing arrives try 230400 and 115200.',
+ hMux:'High-speed NMEA 0183 multiplexer (38400) with sounder and other instruments mixed.',
+ hSK:'Signal K server (OpenPlotter/Raspberry): universal, any brand the server reads. Press SIGNAL K with the URL below.',
+ bTitle:'BLACK BOX · VDR',bRec:'Recorder',bMic:'Microphone',bDev:'Input',bIv:'Interval',bRetN:'Keep nav',bRetA:'Keep audio',
+ bExp:'Export',bMark:'⚑ MARK',bMarkPh:'event note (optional)',bWipe:'WIPE ENTIRE BLACK BOX',
+ bWipeQ:'Delete ALL navigation, depth, event and audio records from the black box? This cannot be undone.',
+ bSegs:'RECORDED AUDIO',bNoSeg:'— no audio recorded —',bLive:'live',bAll:'all',
+ stRec:'RECORDING',stSb:'STANDBY · no source',stOff:'DISABLED',stNoDb:'NO STORAGE',
+ aRec:'recording',aOff:'off',aDen:'permission denied',aNoMic:'no microphone',aNoSup:'not supported',aLost:'lost · retrying',aWait:'asking permission…',
+ kRecs:'records',kFrom:'since',kEvt:'events',kSeg:'audio segs',kStore:'storage',kLast:'last',
+ bNote:'Records only in this browser (IndexedDB; nothing leaves the machine): position, course, speed, fix, satellites, depth, temperature, STW, CPA and shallow alarms, AIS targets every 30 s, events and microphone audio in 10-min segments. Recording people without their knowledge may be a criminal offence (DE: §201 StGB): inform crew and guests. ● REC is visible while audio is recorded.',
+ discAdd:' BLACK BOX: its navigation and audio records are stored only in this browser and have no approved-VDR standing; recording audio requires informing the people on board.'},
+de:{sTitle:'MULTI-ECHOLOT · TIEFENQUELLEN',sProf:'Profil',sPort:'ECHOLOT-PORT VERBINDEN',sPortOff:'ECHOLOT TRENNEN',
+ sSk:'SIGNAL K',sMon:'MONITOR',sTest:'SELBSTTEST',sNoData:'— keine Tiefendaten —',
+ sSame:'Das ist der GPS-Port. Wähle den USB-Adapter des Echolots bzw. Gateways.',
+ sOpenFail:'Echolot-Port konnte nicht geöffnet werden: ',sNoSerial:'Web Serial nicht verfügbar: Desktop-Chrome/Chromium/Edge nutzen.',
+ sAuto:'Echolot-Port automatisch wieder verbunden.',sLost:'Echolot-Port verloren.',
+ sHook:'GPS-Port eingehängt: SeaTalk/N2K/VHW auf diesem Port werden ebenfalls dekodiert.',sHookNo:'GPS-Port der Engine nicht einhängbar (andere Version): Echolot-Port nutzen.',
+ sOk:'Dekoder OK',sPortL:'PORT',sFmt:'EMPFANGENE FORMATE',sNone:'noch keine',
+ sNote:'Formate: NMEA 0183 (DPT·DBT·DBK·DBS·MTW·VHW·VLW·MDA·XDR, jeder Talker, mit oder ohne Prüfsumme) · SeaTalk¹ über Brücke ($STALK) · NMEA 2000/SeaTalkNG (PGN 128267 Tiefe, 128259 FdW, 130310/11/12/16 Temperatur, 128275 Log) über Actisense NGT-1, Yacht Devices RAW, MiniPlex $MXPGN, iKonvert !PDGY, SeaSmart $PCDIN und Actisense N2K ASCII · Signal K per WebSocket. Nicht erreichbar: Smartphone-Echolote mit geschlossenem Protokoll (Deeper, Striker Cast…) und reine WLAN-Gateways (YDWG-02, W2K-1, WLN10…) — der Browser öffnet kein TCP/UDP: über Signal K leiten.',
+ hAuto:'Auto: alle Formate werden gleichzeitig erkannt; das Profil setzt nur Baudrate und diesen Hinweis.',
+ h0183:'NMEA 0183 mit 4800 Baud über USB-RS422/232-Adapter (FTDI/CH340/Prolific): TX+/TX− des Echolots an RX des Adapters.',
+ hST:'SeaTalk¹ ist kein RS-232: Brücke nötig (Raymarine E85001, Digital Yacht ST-NMEA, MiniPlex). Konvertierte Ausgabe (DPT/DBT) oder rohes $STALK funktionieren.',
+ hN2K:'NMEA 2000/SeaTalkNG über USB-Gateway. Tiefe, Temperatur, FdW und Log werden dekodiert; der Rest wird ignoriert.',
+ hNGT:'Actisense NGT-1 binär (115200; Firmware ≥2.500 ggf. 230400). Beim Verbinden wird der Befehl „alle PGNs empfangen“ gesendet.',
+ hDY:'iKonvert im RAW-Modus (!PDGY). Kommt nichts an, 230400 und 115200 testen.',
+ hMux:'Schneller NMEA-0183-Multiplexer (38400) mit Echolot und weiteren Instrumenten.',
+ hSK:'Signal-K-Server (OpenPlotter/Raspberry): universell, jede Marke, die der Server liest. SIGNAL K mit der URL unten drücken.',
+ bTitle:'BLACKBOX · VDR',bRec:'Rekorder',bMic:'Mikrofon',bDev:'Eingang',bIv:'Intervall',bRetN:'Nav. behalten',bRetA:'Audio behalten',
+ bExp:'Export',bMark:'⚑ MARKE',bMarkPh:'Ereignisnotiz (optional)',bWipe:'GESAMTE BLACKBOX LÖSCHEN',
+ bWipeQ:'ALLE Navigations-, Tiefen-, Ereignis- und Audiodaten der Blackbox löschen? Nicht rückgängig zu machen.',
+ bSegs:'AUFGEZEICHNETES AUDIO',bNoSeg:'— kein Audio aufgezeichnet —',bLive:'läuft',bAll:'alles',
+ stRec:'AUFNAHME',stSb:'BEREIT · keine Quelle',stOff:'DEAKTIVIERT',stNoDb:'KEIN SPEICHER',
+ aRec:'Aufnahme',aOff:'aus',aDen:'Zugriff verweigert',aNoMic:'kein Mikrofon',aNoSup:'nicht unterstützt',aLost:'verloren · neuer Versuch',aWait:'frage Berechtigung an…',
+ kRecs:'Datensätze',kFrom:'seit',kEvt:'Ereignisse',kSeg:'Audio-Segm.',kStore:'Speicher',kLast:'letzte',
+ bNote:'Speichert nur in diesem Browser (IndexedDB; nichts verlässt das Gerät): Position, Kurs, Fahrt, Fix, Satelliten, Tiefe, Temperatur, FdW, CPA- und Flachwasseralarme, AIS-Ziele alle 30 s, Ereignisse und Mikrofon-Audio in 10-Min-Segmenten. Das Aufnehmen nichtöffentlich gesprochener Worte ohne Wissen der Anwesenden ist strafbar (§201 StGB): Crew und Gäste informieren. Während der Audioaufnahme ist ● REC sichtbar.',
+ discAdd:' BLACKBOX: Navigations- und Audiodaten werden nur in diesem Browser gespeichert und haben keinen Status eines zugelassenen VDR; Audioaufnahme erfordert die Information der Personen an Bord.'}};
+const BT=k=>{const lg=H.lang();return (BL[lg]&&BL[lg][k])||BL.en[k]||k;};
+
+/* perfiles de marca / pasarela: sólo ajustan baudios y ayuda; el decodificador lo reconoce todo a la vez */
+const PROF=[
+ {id:'auto',n:'AUTO — todos los formatos / all formats',b:4800,h:'hAuto'},
+ {id:'garmin',n:'Garmin — NMEA 0183',b:4800,h:'h0183'},
+ {id:'raym',n:'Raymarine — NMEA 0183 / SeaTalk¹ ($STALK)',b:4800,h:'hST'},
+ {id:'navico',n:'Simrad · Lowrance · B&G — NMEA 0183',b:4800,h:'h0183'},
+ {id:'furuno',n:'Furuno — NMEA 0183',b:4800,h:'h0183'},
+ {id:'hbird',n:'Humminbird — NMEA 0183',b:4800,h:'h0183'},
+ {id:'airmar',n:'Airmar smart sensor — NMEA 0183',b:4800,h:'h0183'},
+ {id:'other',n:'ADVANSEA · Standard Horizon · Koden · JRC · Hondex · Echopilot · CruzPro · NASA — NMEA 0183',b:4800,h:'h0183'},
+ {id:'mux',n:'Multiplexor NMEA 0183 HS (38400)',b:38400,h:'hMux'},
+ {id:'n2k-ngt',n:'NMEA 2000 · Actisense NGT-1',b:115200,h:'hNGT'},
+ {id:'n2k-yd',n:'NMEA 2000 · Yacht Devices YDNU-02 (RAW)',b:115200,h:'hN2K'},
+ {id:'n2k-mx',n:'NMEA 2000 · ShipModul MiniPlex-3 ($MXPGN)',b:115200,h:'hN2K'},
+ {id:'n2k-dy',n:'NMEA 2000 · Digital Yacht iKonvert (!PDGY)',b:230400,h:'hDY'},
+ {id:'n2k-oth',n:'NMEA 2000 · SeaSmart $PCDIN / Actisense N2K ASCII',b:115200,h:'hN2K'},
+ {id:'sk',n:'Signal K server (OpenPlotter) — WebSocket',b:null,h:'hSK'}];
+const BAUDS=[4800,9600,38400,115200,230400];
+const DEF_SK='ws://localhost:3000/signalk/v1/stream?subscribe=none';
+
+/* =====================================================================
+   ESTADO MULTISONDA + integración con el motor
+   ===================================================================== */
+const SND={connected:false,baud:+(ls('snd.baud')||4800),prof:ls('snd.prof')||'auto',bytes:0,lastByte:0,gen:0,
+  depth:null,depthRef:'',depthT:0,src:'',temp:null,tempT:0,stw:null,stwT:0,log:null,trip:null,logT:0,
+  rank:0,rankT:0,fault:0,msg:'',msgCls:'',hook:false,ngtSent:false,
+  sk:{ws:null,want:ls('snd.skOn')==='1',on:false,retry:2,msgs:0,last:0,url:ls('snd.sk')||DEF_SK}};
+function srcLabel(o){return o.proto==='N2K'?('N2K '+o.sub+' · '+o.via):o.proto==='ST1'?('SeaTalk¹ '+o.sub):o.proto==='SK'?'Signal K':('NMEA '+o.sub+(o.tk?' ['+o.tk+']':''));}
+function feed(o){
+  const S0=H.S(),t=Date.now();
+  if(o.fault){SND.fault=t;return;}
+  if(o.depthT!=null||o.depthA!=null){
+    const r=o.rank||1;
+    if(r>=SND.rank||t-SND.rankT>5000){        // evita parpadeo DPT/DBT/DBK: gana la referencia de mayor rango
+      SND.rank=r;SND.rankT=t;
+      let d,ref;
+      if(o.depthT!=null){d=o.depthT+(o.off||0);ref=(o.off||0)>0?'WL':(o.off||0)<0?'KEEL':'TRD';if(S0)d+=(+S0.depthOffset||0);}
+      else{d=o.depthA;ref=o.ref||'';}
+      if(d>=0&&d<2000){SND.depth=d;SND.depthRef=ref;SND.depthT=t;SND.src=srcLabel(o);H.applyDepth(d);}
+    }}
+  if(o.temp!=null){SND.temp=o.temp;SND.tempT=t;if(S0)S0.wTemp=o.temp;}
+  if(o.stw!=null){SND.stw=o.stw;SND.stwT=t;if(S0){S0.stw=o.stw;S0.stwT=t;}}
+  if(o.log!=null){SND.log=o.log;SND.logT=t;}
+  if(o.trip!=null){SND.trip=o.trip;SND.logT=t;}
+}
+DEC.setSink(feed);
+
+/* =====================================================================
+   CAJA NEGRA — almacenamiento IndexedDB propio ('arpa-blackbox')
+   ===================================================================== */
+const SEG_MS=10*60*1000,AUD_BPS=16000;
+const BB={db:null,dbErr:'',on:ls('bb.on')!=='0',audio:ls('bb.audio')!=='0',
+  iv:+(ls('bb.iv')||2),retN:+(ls('bb.retN')||168),retA:+(ls('bb.retA')||48),
+  buf:[],evq:[],aisq:[],lastSample:0,lastT:0,lastEvtT:0,lastFlush:0,lastAis:0,lastPrune:0,
+  state:'off',prev:null,stats:null,statsT:0,segs:[],segT:0,segDirty:true,est:null};
+function idbOpen(){return new Promise((res,rej)=>{
+  if(!window.indexedDB){rej(new Error('IndexedDB'));return;}
+  const r=indexedDB.open('arpa-blackbox',1);
+  r.onupgradeneeded=()=>{const db=r.result;
+    if(!db.objectStoreNames.contains('nav'))db.createObjectStore('nav',{keyPath:'t'});
+    if(!db.objectStoreNames.contains('ais'))db.createObjectStore('ais',{keyPath:'t'});
+    if(!db.objectStoreNames.contains('evt'))db.createObjectStore('evt',{keyPath:'t'});
+    if(!db.objectStoreNames.contains('aud'))db.createObjectStore('aud',{keyPath:['seg','i']});
+    if(!db.objectStoreNames.contains('seg'))db.createObjectStore('seg',{keyPath:'seg'});};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'));});}
+const rnd=(v,n)=>v==null||!isFinite(v)?null:+(+v).toFixed(n);
+function hasData(){const S0=H.S(),A=H.ais(),t=Date.now();
+  return !!((S0&&S0.src)||(S0&&S0.depth!=null&&t-S0.depthT<6000)||(A&&A.connected)||SND.connected||SND.sk.on);}
+function sample(){
+  if(!BB.on||!BB.db)return;
+  const t=Date.now();if(t-BB.lastSample<BB.iv*1000-40)return;
+  const S0=H.S();if(!S0)return;
+  if(!hasData()){BB.state='sb';return;}
+  BB.lastSample=t;BB.state='rec';
+  let k=t;if(k<=BB.lastT)k=BB.lastT+1;BB.lastT=k;
+  const fresh=S0.depth!=null&&t-S0.depthT<6000,pos=S0.lat!=null&&S0.lon!=null;
+  BB.buf.push({t:k,la:pos?rnd(S0.lat,6):null,lo:pos?rnd(S0.lon,6):null,cg:rnd(S0.cog,1),sg:rnd(S0.sog,2),
+    fx:S0.fix?1:0,q:S0.fixQ||0,sv:S0.satsUsed||0,hd:S0.hdop==null?null:rnd(S0.hdop,1),sr:S0.src||'',
+    d:fresh?rnd(S0.depth,2):null,wt:S0.wTemp==null?null:rnd(S0.wTemp,1),
+    stw:(SND.stw!=null&&t-SND.stwT<10000)?rnd(SND.stw,2):null,ca:H.alarm()?1:0,da:H.dAlarm()?1:0});
+  if(BB.buf.length>600)BB.buf.splice(0,BB.buf.length-600);
+}
+function evt(k,m){
+  if(!BB.on)return;const S0=H.S();let t=Date.now();if(t<=BB.lastEvtT)t=BB.lastEvtT+1;BB.lastEvtT=t;
+  const e={t,k,m:m||''};
+  if(S0&&S0.lat!=null&&S0.lon!=null){e.la=rnd(S0.lat,6);e.lo=rnd(S0.lon,6);}
+  if(S0&&S0.depth!=null&&t-S0.depthT<6000)e.d=rnd(S0.depth,2);
+  BB.evq.push(e);if(BB.evq.length>500)BB.evq.shift();
+}
+function flush(){return new Promise(res=>{
+  BB.lastFlush=Date.now();
+  if(!BB.db||(!BB.buf.length&&!BB.evq.length&&!BB.aisq.length)){res();return;}
+  const n=BB.buf.splice(0),e=BB.evq.splice(0),a=BB.aisq.splice(0);
+  try{const tx=BB.db.transaction(['nav','evt','ais'],'readwrite');
+    const sn=tx.objectStore('nav'),se=tx.objectStore('evt'),sa=tx.objectStore('ais');
+    n.forEach(r=>sn.put(r));e.forEach(r=>se.put(r));a.forEach(r=>sa.put(r));
+    tx.oncomplete=()=>res();tx.onerror=tx.onabort=()=>res();}catch(err){res();}});}
+function distNm(a,b,c,d){const R=Math.PI/180;return Math.hypot(c-a,(d-b)*Math.cos(a*R))*60;}
+function aisSnap(){
+  BB.lastAis=Date.now();const T=H.TG(),S0=H.S();if(!T||!T.size||!BB.on)return;
+  const arr=[];
+  for(const [mm,tg] of T){if(tg.lat==null)continue;const c=H.cpa(tg);
+    const r=(S0&&S0.lat!=null)?distNm(S0.lat,S0.lon,tg.lat,tg.lon):null;
+    arr.push([mm,rnd(tg.lat,5),rnd(tg.lon,5),rnd(tg.cog,1),rnd(tg.sog,1),tg.name||'',rnd(c.cpa,2),rnd(c.tcpa,1),rnd(r,2)]);}
+  arr.sort((x,y)=>(x[8]??1e9)-(y[8]??1e9));
+  if(arr.length)BB.aisq.push({t:Date.now(),n:arr.slice(0,25)});
+}
+function cpaText(){const T=H.TG(),S0=H.S();if(!T||!S0)return '';const out=[];
+  for(const [mm,tg] of T){if(tg.lat==null)continue;const c=H.cpa(tg);
+    if(c.cpa!=null&&c.cpa<S0.cpaLim&&c.tcpa!=null&&c.tcpa>0&&c.tcpa<S0.tcpaLim)
+      out.push((tg.name||mm)+' CPA '+c.cpa.toFixed(2)+'NM TCPA '+Math.round(c.tcpa)+"'");}
+  return out.slice(0,4).join(' | ');}
+function watch(){
+  const S0=H.S();if(!S0)return;const A=H.ais();
+  const cur={src:S0.src||'',fix:!!S0.fix,ca:H.alarm(),da:H.dAlarm(),ais:!!(A&&A.connected),snd:SND.connected,sk:SND.sk.on};
+  const p=BB.prev;
+  if(p){
+    if(cur.src!==p.src)evt('SRC',cur.src||'none');
+    if(cur.fix!==p.fix)evt(cur.fix?'FIX_OK':'FIX_LOST');
+    if(cur.ca!==p.ca)evt(cur.ca?'CPA_ALARM':'CPA_CLEAR',cur.ca?cpaText():'');
+    if(cur.da!==p.da)evt(cur.da?'DEPTH_ALARM':'DEPTH_CLEAR',S0.depth!=null?S0.depth.toFixed(1)+' m < '+S0.depthAlarmLo+' m':'');
+    if(cur.ais!==p.ais)evt(cur.ais?'AIS_ON':'AIS_OFF');
+  }
+  BB.prev=cur;
+}
+function prune(){
+  BB.lastPrune=Date.now();if(!BB.db)return;
+  const t=Date.now(),cutN=t-BB.retN*3600e3,cutA=t-BB.retA*3600e3;
+  try{const tx=BB.db.transaction(['nav','ais','evt','seg','aud'],'readwrite');
+    tx.objectStore('nav').delete(IDBKeyRange.upperBound(cutN));
+    tx.objectStore('ais').delete(IDBKeyRange.upperBound(cutN));
+    tx.objectStore('evt').delete(IDBKeyRange.upperBound(cutN));
+    const ss=tx.objectStore('seg'),sa=tx.objectStore('aud');
+    const g=ss.getAll(IDBKeyRange.upperBound(cutA));
+    g.onsuccess=()=>{for(const s of (g.result||[])){if(s.seg===AU.seg||s.t1>=cutA)continue;
+      sa.delete(IDBKeyRange.bound([s.seg,0],[s.seg,Infinity]));ss.delete(s.seg);}};
+    tx.oncomplete=()=>{BB.segDirty=true;};}catch(e){}
+}
+async function quotaGuard(){
+  try{if(!navigator.storage||!navigator.storage.estimate)return;
+    const e=await navigator.storage.estimate();BB.est=e;
+    if(e.quota&&e.usage/e.quota>0.85&&BB.db){            // presión de almacenamiento: sacrifica el audio más antiguo
+      const segs=await idbGetAll('seg');segs.sort((a,b)=>a.seg-b.seg);
+      const old=segs.find(s=>s.seg!==AU.seg);
+      if(old){const tx=BB.db.transaction(['seg','aud'],'readwrite');
+        tx.objectStore('aud').delete(IDBKeyRange.bound([old.seg,0],[old.seg,Infinity]));tx.objectStore('seg').delete(old.seg);
+        evt('STORAGE_PRUNE','audio '+new Date(old.seg).toISOString());BB.segDirty=true;}}}catch(e){}
+}
+function idbGetAll(store,range){return new Promise(res=>{
+  if(!BB.db){res([]);return;}
+  try{const rq=BB.db.transaction(store).objectStore(store).getAll(range);
+    rq.onsuccess=()=>res(rq.result||[]);rq.onerror=()=>res([]);}catch(e){res([]);}});}
+function idbCount(store){return new Promise(res=>{
+  if(!BB.db){res(0);return;}
+  try{const rq=BB.db.transaction(store).objectStore(store).count();rq.onsuccess=()=>res(rq.result||0);rq.onerror=()=>res(0);}catch(e){res(0);}});}
+function idbFirst(store){return new Promise(res=>{
+  if(!BB.db){res(null);return;}
+  try{const rq=BB.db.transaction(store).objectStore(store).openCursor();
+    rq.onsuccess=()=>res(rq.result?rq.result.key:null);rq.onerror=()=>res(null);}catch(e){res(null);}});}
+
+/* ---------- audio del micrófono: MediaRecorder por segmentos de 10 min, trozos de 5 s ---------- */
+const AU={stream:null,rec:null,seg:0,mime:'',ctx:null,an:null,buf:null,state:'off',dev:ls('bb.dev')||'',timer:null,starting:false,label:'',lvl:0};
+function pickMime(){if(typeof MediaRecorder==='undefined')return null;
+  for(const m of ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm','audio/mp4'])
+    try{if(MediaRecorder.isTypeSupported(m))return m;}catch(e){}
+  return '';}
+async function audioStart(){
+  if(AU.stream||AU.starting||!BB.on||!BB.audio||!BB.db)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){AU.state='nosup';return;}
+  AU.starting=true;AU.state='wait';
+  try{const c={echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1};
+    if(AU.dev)c.deviceId={exact:AU.dev};
+    AU.stream=await navigator.mediaDevices.getUserMedia({audio:c});}
+  catch(e){AU.starting=false;const nm=(e&&e.name)||'';
+    if(nm==='OverconstrainedError'&&AU.dev){AU.dev='';ls('bb.dev','');return audioStart();}
+    AU.state=nm==='NotAllowedError'?'den':'nomic';evt('MIC_FAIL',nm);return;}
+  AU.starting=false;
+  if(!BB.on||!BB.audio){audioStop(true);return;}
+  const tr=AU.stream.getAudioTracks()[0];
+  if(tr){AU.label=tr.label||'';tr.onended=()=>{evt('MIC_LOST',AU.label);audioStop(true);AU.state='lost';
+    setTimeout(()=>{if(BB.on&&BB.audio&&!AU.stream)audioStart();},5000);};}
+  try{const AC=window.AudioContext||window.webkitAudioContext;AU.ctx=new AC();
+    const s=AU.ctx.createMediaStreamSource(AU.stream);AU.an=AU.ctx.createAnalyser();AU.an.fftSize=1024;
+    AU.buf=new Float32Array(AU.an.fftSize);s.connect(AU.an);}catch(e){AU.an=null;}
+  AU.mime=pickMime();AU.state='rec';newSeg();evt('AUDIO_ON',AU.label);listDevices();
+}
+function newSeg(){
+  if(!AU.stream)return;let rec;const opts={audioBitsPerSecond:AUD_BPS};if(AU.mime)opts.mimeType=AU.mime;
+  try{rec=new MediaRecorder(AU.stream,opts);}catch(e){try{rec=new MediaRecorder(AU.stream);}catch(e2){AU.state='nosup';return;}}
+  const seg=Date.now();let i=0;const mime=rec.mimeType||AU.mime||'audio/webm';
+  rec.ondataavailable=ev=>{if(ev.data&&ev.data.size)putChunk(seg,i++,ev.data,mime);};
+  rec.onerror=()=>evt('REC_ERR');
+  try{rec.start(5000);}catch(e){AU.state='nosup';return;}
+  AU.rec=rec;AU.seg=seg;BB.segDirty=true;
+  clearTimeout(AU.timer);AU.timer=setTimeout(rotateSeg,SEG_MS);
+}
+function rotateSeg(){const old=AU.rec;AU.rec=null;try{if(old&&old.state!=='inactive')old.stop();}catch(e){}
+  if(AU.stream&&AU.state==='rec')newSeg();}
+function audioStop(silent){
+  clearTimeout(AU.timer);
+  try{if(AU.rec&&AU.rec.state!=='inactive')AU.rec.stop();}catch(e){}AU.rec=null;
+  if(AU.stream){AU.stream.getTracks().forEach(t=>{t.onended=null;try{t.stop()}catch(e){}});AU.stream=null;}
+  if(AU.ctx){try{AU.ctx.close()}catch(e){}AU.ctx=null;AU.an=null;}
+  if(AU.state==='rec'&&!silent)evt('AUDIO_OFF');
+  if(AU.state==='rec'||AU.state==='wait')AU.state='off';AU.lvl=0;
+}
+function putChunk(seg,i,blob,mime){
+  if(!BB.db)return;
+  try{const tx=BB.db.transaction(['aud','seg'],'readwrite');const t=Date.now();
+    tx.objectStore('aud').put({seg,i,t,blob});
+    const ss=tx.objectStore('seg'),g=ss.get(seg);
+    g.onsuccess=()=>{const m=g.result||{seg,t0:seg,t1:seg,mime,bytes:0,n:0};m.t1=t;m.bytes+=blob.size;m.n++;ss.put(m);};
+    tx.oncomplete=()=>{BB.segDirty=true;};}catch(e){}
+}
+async function listDevices(){
+  try{const sel=q('bbxDev');if(!sel||!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+    const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
+    const cur=AU.dev;sel.innerHTML='';
+    const o0=document.createElement('option');o0.value='';o0.textContent='default';sel.appendChild(o0);
+    ds.forEach((d,i)=>{if(!d.deviceId||d.deviceId==='default')return;const o=document.createElement('option');
+      o.value=d.deviceId;o.textContent=d.label||('mic '+(i+1));sel.appendChild(o);});
+    sel.value=cur;if(sel.value!==cur)sel.value='';}catch(e){}
+}
+function vu(){
+  const el=q('bbxVu');if(!el)return;
+  if(!AU.an||!AU.buf){AU.lvl=0;el.style.width='0%';return;}
+  try{AU.an.getFloatTimeDomainData(AU.buf);let s=0;for(let i=0;i<AU.buf.length;i++)s+=AU.buf[i]*AU.buf[i];
+    const db=20*Math.log10(Math.sqrt(s/AU.buf.length)+1e-9);AU.lvl=Math.max(0,Math.min(1,(db+60)/60));
+    el.style.width=(AU.lvl*100).toFixed(0)+'%';}catch(e){}
+}
+async function segBlob(s){
+  const rows=await idbGetAll('aud',IDBKeyRange.bound([s.seg,0],[s.seg,Infinity]));
+  rows.sort((a,b)=>a.i-b.i);return new Blob(rows.map(r=>r.blob),{type:s.mime||'audio/webm'});}
+
+/* ---------- conmutadores ---------- */
+function setOn(v){
+  if(v===BB.on)return;
+  if(!v){evt('BB_OFF','navigator');flush();audioStop(true);BB.on=false;BB.state='off';}
+  else{BB.on=true;evt('BB_ON','navigator');if(BB.audio)audioStart();}
+  ls('bb.on',v?'1':'0');ui(true);}
+function setAudio(v){
+  BB.audio=v;ls('bb.audio',v?'1':'0');
+  if(v){if(BB.on)audioStart();}else audioStop(false);
+  ui(true);}
+
+/* ---------- exportación ---------- */
+const pad=n=>String(n).padStart(2,'0');
+function stamp(t){const d=new Date(t);return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'-'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+pad(d.getUTCSeconds());}
+function dl(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove();},5000);}
+const esc=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
+async function exportData(kind){
+  await flush();
+  const h=+q('bbxRange').value,from=h?Date.now()-h*3600e3:0,rg=IDBKeyRange.lowerBound(from);
+  const nav=await idbGetAll('nav',rg),ev=await idbGetAll('evt',rg);
+  const tag='arpa-blackbox_'+stamp(Date.now())+'_'+(h?h+'h':'all');
+  const v=x=>x==null?'':x;
+  if(kind==='csv'){
+    const L=['utc,lat,lon,cog_deg,sog_kn,fix,fix_q,sats,hdop,source,depth_m,water_temp_c,stw_kn,cpa_alarm,depth_alarm'];
+    for(const r of nav)L.push([new Date(r.t).toISOString(),v(r.la),v(r.lo),v(r.cg),v(r.sg),r.fx,r.q,r.sv,v(r.hd),r.sr,v(r.d),v(r.wt),v(r.stw),r.ca,r.da].join(','));
+    L.push('','# events','utc,type,message,lat,lon,depth_m');
+    for(const e of ev)L.push([new Date(e.t).toISOString(),e.k,'"'+String(e.m||'').replace(/"/g,'""')+'"',v(e.la),v(e.lo),v(e.d)].join(','));
+    dl(new Blob([L.join('\n')],{type:'text/csv'}),tag+'.csv');}
+  else if(kind==='gpx'){
+    const o=['<?xml version="1.0" encoding="UTF-8"?>',
+      '<gpx version="1.1" creator="ARPA Navigator v8 black box · tonyfluxa.top" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">',
+      '<metadata><name>ARPA black box</name><time>'+new Date().toISOString()+'</time></metadata>'];
+    for(const e of ev)if(e.la!=null)o.push('<wpt lat="'+e.la+'" lon="'+e.lo+'"><time>'+new Date(e.t).toISOString()+'</time><name>'+esc(e.k)+'</name>'+(e.m?'<desc>'+esc(e.m)+'</desc>':'')+'</wpt>');
+    o.push('<trk><name>ARPA black box '+tag+'</name><trkseg>');let lt=0;
+    for(const r of nav){if(r.la==null||!r.fx)continue;
+      if(lt&&r.t-lt>300000)o.push('</trkseg><trkseg>');lt=r.t;
+      let ext='';if(r.wt!=null||r.d!=null)ext='<extensions><gpxtpx:TrackPointExtension>'+(r.wt!=null?'<gpxtpx:wtemp>'+r.wt+'</gpxtpx:wtemp>':'')+(r.d!=null?'<gpxtpx:depth>'+r.d+'</gpxtpx:depth>':'')+'</gpxtpx:TrackPointExtension></extensions>';
+      o.push('<trkpt lat="'+r.la+'" lon="'+r.lo+'"><time>'+new Date(r.t).toISOString()+'</time>'+ext+'</trkpt>');}
+    o.push('</trkseg></trk></gpx>');
+    dl(new Blob([o.join('\n')],{type:'application/gpx+xml'}),tag+'.gpx');}
+  else{const ais=await idbGetAll('ais',rg);
+    dl(new Blob([JSON.stringify({app:'ARPA Navigator',module:'black box',version:VER,exported:new Date().toISOString(),
+      rangeHours:h||'all',units:{depth:'m',sog:'kn',stw:'kn',temp:'°C',cpa:'NM',tcpa:'min'},
+      aisColumns:['mmsi','lat','lon','cog','sog','name','cpa','tcpa','range_nm'],nav,events:ev,ais})],{type:'application/json'}),tag+'.json');}
+  evt('EXPORT',kind+' '+(h?h+'h':'all'));
+}
+async function wipe(){
+  if(!BB.db||!confirm(BT('bWipeQ')))return;
+  BB.buf=[];BB.evq=[];BB.aisq=[];
+  await new Promise(res=>{try{const tx=BB.db.transaction(['nav','ais','evt','seg','aud'],'readwrite');
+    ['nav','ais','evt','seg','aud'].forEach(s=>tx.objectStore(s).clear());tx.oncomplete=tx.onerror=()=>res();}catch(e){res();}});
+  if(AU.stream&&AU.state==='rec'){clearTimeout(AU.timer);rotateSeg();}   // el segmento en curso perdió su cabecera: abrir uno nuevo
+  evt('WIPE','navigator');BB.segDirty=true;BB.statsT=0;ui(true);}
+
+/* =====================================================================
+   PUERTO SERIE DEDICADO DE SONDA / PASARELA (Web Serial)
+   ===================================================================== */
+let sp=null,spr=null;
+function sndMsg(m,c){SND.msg=m;SND.msgCls=c||'';}
+async function sndToggle(){
+  if(sp){await sndClose(true);ui(true);return;}
+  if(!('serial' in navigator)){sndMsg(BT('sNoSerial'),'bad');ui(true);return;}
+  let p;try{p=await navigator.serial.requestPort();}catch(e){return;}
+  await sndOpen(p,false);ui(true);}
+async function sndOpen(p,auto){
+  const gp=H.gpsPort();if(gp&&p===gp){sndMsg(BT('sSame'),'bad');return false;}
+  const o={baudRate:SND.baud,dataBits:8,stopBits:1,parity:'none',flowControl:'none'};
+  try{await p.open(o);}catch(e1){
+    try{await new Promise(r=>setTimeout(r,1200));await p.open(o);}
+    catch(e2){if(!auto)sndMsg(BT('sOpenFail')+((e2&&e2.message)||e2),'bad');return false;}}
+  sp=p;SND.connected=true;SND.bytes=0;SND.ngtSent=false;sndMsg('','');
+  try{const inf=p.getInfo();if(inf&&inf.usbVendorId!=null){ls('snd.vid',inf.usbVendorId);ls('snd.pid',inf.usbProductId);}}catch(e){}
+  evt('SOUNDER_CONN',profById(SND.prof).n+' @'+SND.baud+(auto?' auto':''));
+  if(SND.prof==='n2k-ngt')ngtEnable();
+  sndRead(p,++SND.gen);return true;}
+async function sndRead(p,gen){
+  while(SND.gen===gen&&p.readable){
+    spr=p.readable.getReader();
+    try{for(;;){const {value,done}=await spr.read();if(done)break;
+      if(value&&value.length){SND.bytes+=value.length;SND.lastByte=Date.now();DEC.bytes(value);
+        if(!SND.ngtSent&&DEC.st.ngtSeen)ngtEnable();}}}
+    catch(e){}finally{try{spr.releaseLock()}catch(e){}}
+  }
+  if(SND.gen===gen){SND.connected=false;sp=null;sndMsg(BT('sLost'),'bad');evt('SOUNDER_LOST');}
+}
+async function sndClose(user){
+  SND.gen++;const p=sp;sp=null;SND.connected=false;
+  try{if(spr)await spr.cancel();}catch(e){}
+  try{if(spr)spr.releaseLock();}catch(e){}
+  try{if(p)await p.close();}catch(e){}
+  if(user)evt('SOUNDER_OFF');}
+async function sndRebaud(){if(!sp)return;const p=sp;await sndClose(false);await sndOpen(p,false);ui(true);}
+async function ngtEnable(){SND.ngtSent=true;
+  try{const w=sp.writable.getWriter();await w.write(DEC.ngtFrame(0xA1,[0x11,0x02,0x00]));w.releaseLock();}catch(e){}}
+async function sndAuto(){
+  try{if(!('serial' in navigator)||ls('snd.auto')==='0')return;
+    const vid=ls('snd.vid'),pid=ls('snd.pid');if(vid==null||vid==='')return;
+    const ps=await navigator.serial.getPorts();
+    const m=ps.filter(p=>{try{const i=p.getInfo();return String(i.usbVendorId)===String(vid)&&String(i.usbProductId)===String(pid);}catch(e){return false;}});
+    if(m.length===1&&!sp){if(await sndOpen(m[0],true))sndMsg(BT('sAuto'),'ok');}}catch(e){}
+}
+const profById=id=>PROF.find(p=>p.id===id)||PROF[0];
+
+/* ---------- Signal K ---------- */
+function skToggle(){
+  const k=SND.sk;if(k.want){skClose();ui(true);return;}
+  k.url=(q('bbxSkUrl').value||'').trim()||DEF_SK;ls('snd.sk',k.url);k.want=true;ls('snd.skOn','1');skConnect();ui(true);}
+function skConnect(){
+  const k=SND.sk;if(!k.want)return;
+  try{if(k.ws){k.ws.onclose=null;k.ws.close();}}catch(e){}
+  let ws;try{ws=new WebSocket(k.url);}catch(e){sndMsg('Signal K: '+e.message,'bad');k.want=false;return;}
+  k.ws=ws;
+  ws.onopen=()=>{k.on=true;k.retry=2;
+    ws.send(JSON.stringify({context:'vessels.self',subscribe:[
+      {path:'environment.depth.*',period:1000},{path:'environment.water.temperature',period:2000},
+      {path:'navigation.speedThroughWater',period:1000},{path:'navigation.log',period:10000},{path:'navigation.trip.log',period:10000}]}));
+    evt('SIGNALK_CONN',k.url);};
+  ws.onmessage=ev=>{k.msgs++;k.last=Date.now();let m;try{m=JSON.parse(ev.data)}catch(e){return}DEC.sk(m);};
+  ws.onclose=()=>{const was=k.on;k.on=false;if(was)evt('SIGNALK_LOST');
+    if(k.want){setTimeout(skConnect,k.retry*1000);k.retry=Math.min(30,k.retry*2);}};
+  ws.onerror=()=>{};}
+function skClose(){const k=SND.sk;k.want=false;ls('snd.skOn','0');
+  try{if(k.ws){k.ws.onclose=null;k.ws.close();}}catch(e){}k.ws=null;if(k.on)evt('SIGNALK_OFF');k.on=false;}
+
+/* =====================================================================
+   INTERFAZ (inyectada en #side, tras el módulo ECOSONDA del motor)
+   ===================================================================== */
+const CSS=`
+#bbxSndMod{background:linear-gradient(180deg,rgba(25,230,255,.07),transparent 70%)}
+#bbxBbMod{background:linear-gradient(180deg,rgba(255,45,85,.08),transparent 70%)}
+#bbxSndMod h2,#bbxBbMod h2{display:flex;align-items:center;gap:7px}
+#bbxSndMod h2{color:#19e6ff}#bbxBbMod h2{color:#ff5a7a}
+.bbx-seg{display:flex;gap:4px;flex-wrap:wrap}
+.bbx-stat{font-size:10px;line-height:1.55;background:#050a10;border:1px solid var(--line,#1d2634);padding:5px 7px;margin:4px 0 6px;color:var(--txt,#cfd6e0)}
+.bbx-stat b{color:#ffb627}.bbx-stat .ok{color:#7dff4d}.bbx-stat .bad{color:#ff2d55}.bbx-stat .dim{color:var(--txt-dim,#6b7688)}.bbx-stat .cy{color:#19e6ff}
+.bbx-big{font-size:20px;font-weight:700;color:#19e6ff;letter-spacing:1px;text-shadow:0 0 10px rgba(25,230,255,.35)}
+.bbx-big small{font-size:10px;color:#9fdcff;font-weight:400;margin-left:4px}
+.bbx-hint{font-size:9.5px;color:#9fdcff;margin:-1px 0 6px;line-height:1.45}
+.bbx-msg{font-size:10px;margin:3px 0;padding:3px 6px;border-left:2px solid #ffb627;color:#ffd27a}
+.bbx-msg.bad{border-color:#ff2d55;color:#ff8da1}.bbx-msg.ok{border-color:#7dff4d;color:#b6ff9c}
+#bbxMon{display:none;background:#03070a;border:1px solid var(--line,#1d2634);color:#6fe7ff;font-size:9px;line-height:1.4;padding:4px;height:104px;overflow:hidden;white-space:pre;margin:4px 0}
+#bbxMon.show{display:block}
+.bbx-test{font-size:9.5px;line-height:1.55;margin:4px 0;max-height:180px;overflow-y:auto}
+.bbx-test .p{color:#7dff4d}.bbx-test .f{color:#ff2d55}
+.bbx-dot{width:11px;height:11px;border-radius:50%;background:#2a3038;display:inline-block;flex:none;border:1px solid #444}
+.bbx-dot.rec{background:#ff2d55;box-shadow:0 0 12px #ff2d55;animation:bbxBlink 1s steps(2) infinite}
+.bbx-dot.nav{background:#7dff4d;box-shadow:0 0 9px #7dff4d}
+.bbx-dot.sb{background:#ffb627;box-shadow:0 0 7px #ffb627}
+@keyframes bbxBlink{50%{opacity:.25}}
+.bbx-state{font-size:10px;letter-spacing:1px;margin-left:auto;font-weight:600}
+.bbx-vu{flex:1;height:9px;background:#0a1016;border:1px solid var(--line,#1d2634);position:relative;min-width:60px;overflow:hidden}
+.bbx-vu i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#7dff4d,#ffb627 70%,#ff2d55);transition:width .08s}
+.bbx-segs{max-height:160px;overflow-y:auto;font-size:10px;border:1px solid var(--line,#1d2634);margin:4px 0}
+.bbx-segs div{display:flex;gap:6px;align-items:center;padding:2px 5px;border-bottom:1px solid #111a24}
+.bbx-segs div span{flex:1;color:var(--txt,#cfd6e0);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bbx-segs div.live span{color:#ff5a7a}
+.bbx-segs button{background:none;border:1px solid var(--line,#1d2634);color:#19e6ff;font-size:10px;padding:1px 6px;cursor:pointer}
+.bbx-segs button:hover{border-color:#19e6ff}
+.btn.bbx-mark{border-color:#ffb627;color:#ffb627}
+.btn.on.bbx-g{background:#0d2a0a;border-color:#7dff4d;color:#9dff75}
+.btn.on.bbx-r{background:#3a0712;border-color:#ff2d55;color:#ff6d88}
+.bbx-sub{font-size:9px;letter-spacing:1.5px;color:var(--copper,#c47f3a);margin:7px 0 3px}
+#bbxLed i{background:#2a3038}
+#bbxLed.rec i{background:#ff2d55;box-shadow:0 0 10px #ff2d55;animation:bbxBlink 1s steps(2) infinite}
+#bbxLed.nav i{background:#7dff4d;box-shadow:0 0 8px #7dff4d}
+#bbxLed.sb i{background:#ffb627;box-shadow:0 0 6px #ffb627}
+#bbxLed.rec{color:#ff6d88}
+#bbxHud{position:absolute;left:12px;bottom:50px;background:rgba(6,10,15,.88);border:1px solid var(--line,#1d2634);
+ padding:3px 10px;font-size:10px;letter-spacing:1.5px;pointer-events:none;z-index:6;display:none;white-space:nowrap}
+#bbxHud.rec{display:block;border-color:#ff2d55;color:#ff6d88;box-shadow:0 0 12px rgba(255,45,85,.35)}
+#bbxHud.nav{display:block;border-color:#2f6a24;color:#9dff75}
+#bbxHud.rec b{color:#ff2d55;animation:bbxBlink 1s steps(2) infinite}
+`;
+function build(){
+  const st=document.createElement('style');st.id='bbxCss';st.textContent=CSS;document.head.appendChild(st);
+  const side=q('side');
+  const snd=document.createElement('div');snd.className='mod';snd.id='bbxSndMod';
+  snd.innerHTML=`<h2><span style="font-size:13px">◉</span><span data-bbx="sTitle"></span></h2>
+   <div class="row"><label data-bbx="sProf"></label><select id="bbxProf" style="flex:1;min-width:0"></select></div>
+   <div class="bbx-hint" id="bbxHint"></div>
+   <div class="row"><label>Baud</label><div class="bbx-seg" id="bbxBaud"></div></div>
+   <div class="row"><button class="btn wide" id="bbxPortBtn"></button></div>
+   <div class="row"><input type="text" id="bbxSkUrl" style="flex:1;min-width:0" spellcheck="false"><button class="btn" id="bbxSkBtn" data-bbx="sSk"></button></div>
+   <div id="bbxMsg" class="bbx-msg" style="display:none"></div>
+   <div class="bbx-stat" id="bbxSndStat"></div>
+   <div class="row"><button class="btn" id="bbxMonBtn" data-bbx="sMon"></button><button class="btn" id="bbxTestBtn" data-bbx="sTest"></button></div>
+   <pre id="bbxMon"></pre><div class="bbx-test" id="bbxTestOut"></div>
+   <div class="note" data-bbx="sNote"></div>`;
+  const bb=document.createElement('div');bb.className='mod';bb.id='bbxBbMod';
+  bb.innerHTML=`<h2><span class="bbx-dot" id="bbxDot"></span><span data-bbx="bTitle"></span><span class="bbx-state" id="bbxState"></span></h2>
+   <div class="row"><label data-bbx="bRec"></label><div class="bbx-seg"><button class="btn" id="bbxOn">ON</button><button class="btn" id="bbxOff">OFF</button></div></div>
+   <div class="row"><label data-bbx="bMic"></label><div class="bbx-seg"><button class="btn" id="bbxAOn">ON</button><button class="btn" id="bbxAOff">OFF</button></div><div class="bbx-vu"><i id="bbxVu"></i></div></div>
+   <div class="row"><label data-bbx="bDev"></label><select id="bbxDev" style="flex:1;min-width:0"><option value="">default</option></select></div>
+   <div class="row"><label data-bbx="bIv"></label><div class="bbx-seg" id="bbxIv"></div></div>
+   <div class="row"><label data-bbx="bRetN"></label><div class="bbx-seg" id="bbxRetN"></div></div>
+   <div class="row"><label data-bbx="bRetA"></label><div class="bbx-seg" id="bbxRetA"></div></div>
+   <div class="bbx-stat" id="bbxStats"></div>
+   <div class="row"><input type="text" id="bbxMarkTxt" style="flex:1;min-width:0"><button class="btn bbx-mark" id="bbxMark" data-bbx="bMark"></button></div>
+   <div class="row"><label data-bbx="bExp"></label><select id="bbxRange"><option value="1">1 h</option><option value="6">6 h</option><option value="24" selected>24 h</option><option value="168">7 d</option><option value="0"></option></select>
+     <button class="btn" id="bbxCsv">CSV</button><button class="btn" id="bbxGpx">GPX</button><button class="btn" id="bbxJson">JSON</button></div>
+   <div class="bbx-sub" data-bbx="bSegs"></div><div class="bbx-segs" id="bbxSegs"></div>
+   <audio id="bbxPlayer" controls style="width:100%;display:none;margin:3px 0;height:30px"></audio>
+   <div class="row" style="margin-top:6px"><button class="btn danger wide" id="bbxWipe" data-bbx="bWipe"></button></div>
+   <div class="note" data-bbx="bNote"></div>`;
+  let anchor=null;
+  try{const h=document.querySelector('#side [data-i18n="mDepth"]');if(h)anchor=h.closest('.mod');}catch(e){}
+  if(anchor&&anchor.parentNode){anchor.after(snd);snd.after(bb);}
+  else if(side){side.appendChild(snd);side.appendChild(bb);}
+  else{const box=document.createElement('div');box.style.cssText='position:fixed;right:8px;bottom:8px;width:330px;max-height:70vh;overflow:auto;z-index:1500;background:var(--panel,#0a0e14);border:1px solid #ff2d55';
+    box.appendChild(snd);box.appendChild(bb);document.body.appendChild(box);}
+  // LED en cabecera + HUD sobre el PPI
+  const led=document.createElement('span');led.className='led';led.id='bbxLed';led.innerHTML='<i></i>BB';led.title='Black box / VDR';
+  const la=q('ledAis');if(la&&la.parentNode)la.after(led);else{const hd=document.querySelector('header');if(hd)hd.appendChild(led);}
+  const hud=document.createElement('div');hud.id='bbxHud';const pw=q('ppiWrap');if(pw)pw.appendChild(hud);
+  // controles
+  const ps=q('bbxProf');PROF.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.n;ps.appendChild(o);});
+  ps.value=SND.prof;
+  ps.onchange=()=>{SND.prof=ps.value;ls('snd.prof',SND.prof);const p=profById(SND.prof);
+    if(p.b&&p.b!==SND.baud){SND.baud=p.b;ls('snd.baud',p.b);if(sp)sndRebaud();}ui(true);};
+  const bd=q('bbxBaud');BAUDS.forEach(b=>{const x=document.createElement('button');x.className='btn';x.dataset.v=b;
+    x.textContent=b>=100000?Math.round(b/1000)+'k':String(b);x.onclick=()=>{SND.baud=b;ls('snd.baud',b);if(sp)sndRebaud();ui(true);};bd.appendChild(x);});
+  q('bbxPortBtn').onclick=sndToggle;
+  q('bbxSkUrl').value=SND.sk.url;q('bbxSkBtn').onclick=skToggle;
+  q('bbxMonBtn').onclick=()=>{q('bbxMon').classList.toggle('show');q('bbxMonBtn').classList.toggle('on');};
+  q('bbxTestBtn').onclick=runTest;
+  q('bbxOn').onclick=()=>setOn(true);q('bbxOff').onclick=()=>setOn(false);
+  q('bbxAOn').onclick=()=>setAudio(true);q('bbxAOff').onclick=()=>setAudio(false);
+  q('bbxDev').onchange=e=>{AU.dev=e.target.value;ls('bb.dev',AU.dev);if(AU.stream){audioStop(true);audioStart();}};
+  const segBtns=(id,vals,lab,key,cb)=>{const box=q(id);vals.forEach((v,i)=>{const x=document.createElement('button');x.className='btn';x.dataset.v=v;x.textContent=lab[i];
+    x.onclick=()=>{BB[key]=v;ls('bb.'+key,v);if(cb)cb();ui(true);};box.appendChild(x);});};
+  segBtns('bbxIv',[1,2,5,10],['1s','2s','5s','10s'],'iv');
+  segBtns('bbxRetN',[24,72,168,720],['24h','72h','7d','30d'],'retN',prune);
+  segBtns('bbxRetA',[12,24,48,168],['12h','24h','48h','7d'],'retA',prune);
+  q('bbxMark').onclick=()=>{const t=q('bbxMarkTxt');evt('MARK',t.value.trim());t.value='';flush();BB.statsT=0;
+    const b=q('bbxMark');b.classList.add('on');setTimeout(()=>b.classList.remove('on'),600);};
+  q('bbxCsv').onclick=()=>exportData('csv');q('bbxGpx').onclick=()=>exportData('gpx');q('bbxJson').onclick=()=>exportData('json');
+  q('bbxWipe').onclick=wipe;
+  // el contexto de audio del vúmetro necesita un gesto del usuario para arrancar
+  document.addEventListener('pointerdown',()=>{if(AU.ctx&&AU.ctx.state==='suspended')AU.ctx.resume().catch(()=>{});},{capture:true});
+}
+function bbxLang(){
+  document.querySelectorAll('[data-bbx]').forEach(el=>{el.textContent=BT(el.dataset.bbx);});
+  const mt=q('bbxMarkTxt');if(mt)mt.placeholder=BT('bMarkPh');
+  const ro=document.querySelector('#bbxRange option[value="0"]');if(ro)ro.textContent=BT('bAll');
+  const dt=q('discText');if(dt&&dt.textContent.indexOf(BT('discAdd').trim().slice(0,12))<0)dt.textContent+=BT('discAdd');
+  ui(true);}
+function runTest(){
+  const r=DEC.selfTest();const ok=r.filter(x=>x.pass).length;
+  q('bbxTestOut').innerHTML='<b style="color:'+(ok===r.length?'#7dff4d':'#ff2d55')+'">'+ok+'/'+r.length+' '+BT('sOk')+'</b><br>'+
+    r.map(x=>'<span class="'+(x.pass?'p':'f')+'">'+(x.pass?'✓':'✗')+'</span> '+esc(x.n)).join('<br>');}
+const age=t=>{if(!t)return '—';const s=(Date.now()-t)/1000;return s<60?s.toFixed(s<10?1:0)+'s':s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h';};
+const fmtB=n=>n>1e9?(n/1e9).toFixed(2)+' GB':n>1e6?(n/1e6).toFixed(1)+' MB':n>1e3?(n/1e3).toFixed(0)+' kB':n+' B';
+function hm(t){const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());}
+function ui(force){
+  if(!q('bbxBbMod'))return;
+  const t=Date.now();
+  // --- multisonda
+  if(q('bbxProf').value!==SND.prof)q('bbxProf').value=SND.prof;
+  const pr=profById(SND.prof);q('bbxHint').textContent=BT(pr.h);
+  document.querySelectorAll('#bbxBaud .btn').forEach(b=>b.classList.toggle('on',+b.dataset.v===SND.baud));
+  const pb=q('bbxPortBtn');pb.textContent=sp?BT('sPortOff'):BT('sPort');pb.classList.toggle('on',!!sp);
+  q('bbxSkBtn').classList.toggle('on',SND.sk.want);
+  const mg=q('bbxMsg');mg.style.display=SND.msg?'':'none';mg.textContent=SND.msg;mg.className='bbx-msg '+(SND.msgCls||'');
+  const fresh=SND.depth!=null&&t-SND.depthT<10000;
+  let h='<div class="bbx-big">'+(fresh?SND.depth.toFixed(1)+' m<small>'+SND.depthRef+' · '+esc(SND.src)+'</small>':'<span class="dim" style="font-size:11px">'+BT('sNoData')+'</span>')+'</div>';
+  const parts=[];
+  if(SND.temp!=null)parts.push('TEMP <b>'+SND.temp.toFixed(1)+' °C</b>');
+  if(SND.stw!=null&&t-SND.stwT<15000)parts.push('STW <b>'+SND.stw.toFixed(1)+' kn</b>');
+  if(SND.log!=null)parts.push('LOG <b>'+SND.log.toFixed(1)+'</b>'+(SND.trip!=null?' / '+SND.trip.toFixed(1):'')+' NM');
+  if(SND.fault&&t-SND.fault<10000)parts.push('<span class="bad">⚠ TRANSDUCER</span>');
+  if(parts.length)h+=parts.join(' · ')+'<br>';
+  h+=BT('sPortL')+' '+(sp?'<span class="ok">●</span> '+SND.baud+' · '+fmtB(SND.bytes)+' · '+BT('kLast')+' '+age(SND.lastByte):'<span class="dim">○</span>')+
+    ' · SIGNAL K '+(SND.sk.on?'<span class="ok">●</span> '+SND.sk.msgs:SND.sk.want?'<span class="bad">…</span>':'<span class="dim">○</span>')+
+    ' · GPS-HOOK '+(SND.hook?'<span class="ok">✓</span>':'<span class="bad">✗</span>')+'<br>';
+  const fm=[...DEC.st.fmt.entries()].sort((a,b)=>b[1].t-a[1].t).slice(0,7);
+  h+='<span class="dim">'+BT('sFmt')+':</span> '+(fm.length?fm.map(([k,v])=>'<br>&nbsp;<span class="'+(t-v.t<10000?'cy':'dim')+'">'+esc(k)+'</span> ×'+v.n+' · '+age(v.t)).join(''):BT('sNone'));
+  q('bbxSndStat').innerHTML=h;
+  if(q('bbxMon').classList.contains('show'))q('bbxMon').textContent=DEC.mon.join('\n')||'—';
+  // --- caja negra
+  const st=!BB.db?'nodb':!BB.on?'off':BB.state==='rec'?'rec':'sb';
+  const audOn=AU.state==='rec';
+  q('bbxOn').className='btn'+(BB.on?' on bbx-g':'');q('bbxOff').className='btn'+(!BB.on?' on bbx-r':'');
+  q('bbxAOn').className='btn'+(BB.audio?' on bbx-g':'');q('bbxAOff').className='btn'+(!BB.audio?' on bbx-r':'');
+  document.querySelectorAll('#bbxIv .btn').forEach(b=>b.classList.toggle('on',+b.dataset.v===BB.iv));
+  document.querySelectorAll('#bbxRetN .btn').forEach(b=>b.classList.toggle('on',+b.dataset.v===BB.retN));
+  document.querySelectorAll('#bbxRetA .btn').forEach(b=>b.classList.toggle('on',+b.dataset.v===BB.retA));
+  const dotCls=st==='rec'?(audOn?'rec':'nav'):(st==='sb'?(audOn?'rec':'sb'):'');
+  q('bbxDot').className='bbx-dot '+dotCls;
+  const se=q('bbxState');se.textContent=st==='nodb'?BT('stNoDb'):st==='off'?BT('stOff'):st==='rec'?BT('stRec'):BT('stSb');
+  se.style.color=st==='rec'?'#ff5a7a':st==='sb'?'#ffb627':'var(--txt-dim,#6b7688)';
+  const led=q('bbxLed');if(led)led.className='led '+dotCls;
+  const hud=q('bbxHud');
+  if(hud){if(BB.on&&(audOn||st==='rec')){hud.className=audOn?'rec':'nav';
+      hud.innerHTML=(audOn?'<b>●</b> REC · VDR · MIC':'● VDR · NAV')+(st==='rec'?' · '+BB.iv+'s':'');}
+    else{hud.className='';hud.textContent='';}}
+  const aTxt={rec:BT('aRec'),off:BT('aOff'),den:BT('aDen'),nomic:BT('aNoMic'),nosup:BT('aNoSup'),lost:BT('aLost'),wait:BT('aWait')}[AU.state]||AU.state;
+  const S0=H.S();
+  let sh='MIC <b style="color:'+(audOn?'#ff5a7a':AU.state==='den'||AU.state==='nomic'?'#ff2d55':'inherit')+'">'+aTxt+'</b>'+(AU.label&&audOn?' <span class="dim">'+esc(AU.label.slice(0,28))+'</span>':'');
+  if(BB.stats){const s=BB.stats;
+    sh+='<br>'+s.nav+' '+BT('kRecs')+' · '+s.evt+' '+BT('kEvt')+' · '+s.seg+' '+BT('kSeg')+
+      (s.first?'<br>'+BT('kFrom')+' '+new Date(s.first).toLocaleString():'');}
+  if(BB.est&&BB.est.quota)sh+='<br>'+BT('kStore')+' '+fmtB(BB.est.usage)+' / '+fmtB(BB.est.quota)+' ('+(100*BB.est.usage/BB.est.quota).toFixed(1)+'%)';
+  if(S0&&BB.on&&st==='rec')sh+='<br><span class="dim">'+(S0.fix&&S0.lat!=null?S0.lat.toFixed(4)+' '+S0.lon.toFixed(4):'NO FIX')+
+    (S0.depth!=null&&t-S0.depthT<6000?' · '+S0.depth.toFixed(1)+' m':'')+'</span>';
+  if(BB.dbErr)sh+='<br><span class="bad">IndexedDB: '+esc(BB.dbErr)+'</span>';
+  q('bbxStats').innerHTML=sh;
+  if(force||t-BB.statsT>10000){BB.statsT=t;refreshStats();}
+  if(BB.segDirty&&(force||t-BB.segT>4000)){BB.segT=t;BB.segDirty=false;refreshSegs();}
+}
+async function refreshStats(){if(!BB.db)return;
+  const [nav,evn,seg,first]=await Promise.all([idbCount('nav'),idbCount('evt'),idbCount('seg'),idbFirst('nav')]);
+  BB.stats={nav,evt:evn,seg,first};}
+async function refreshSegs(){
+  const box=q('bbxSegs');if(!box)return;
+  const segs=(await idbGetAll('seg')).sort((a,b)=>b.seg-a.seg).slice(0,14);
+  box.innerHTML='';
+  if(!segs.length){box.innerHTML='<div><span class="dim" style="color:var(--txt-dim)">'+BT('bNoSeg')+'</span></div>';return;}
+  for(const s of segs){const d=document.createElement('div');const live=s.seg===AU.seg&&AU.state==='rec';if(live)d.className='live';
+    const dur=Math.max(1,Math.round((s.t1-s.t0)/1000));
+    d.innerHTML='<span>'+(live?'● ':'')+new Date(s.t0).toLocaleDateString()+' '+hm(s.t0)+'–'+hm(s.t1)+' · '+(dur>=60?Math.round(dur/60)+'m':dur+'s')+' · '+fmtB(s.bytes)+(live?' · '+BT('bLive'):'')+'</span>';
+    const pl=document.createElement('button');pl.textContent='▶';pl.onclick=async()=>{const b=await segBlob(s);const a=q('bbxPlayer');
+      if(a.dataset.u)URL.revokeObjectURL(a.dataset.u);a.dataset.u=URL.createObjectURL(b);a.src=a.dataset.u;a.style.display='';a.play().catch(()=>{});};
+    const dw=document.createElement('button');dw.textContent='⬇';dw.onclick=async()=>{const b=await segBlob(s);
+      const ext=(s.mime||'').indexOf('ogg')>=0?'ogg':(s.mime||'').indexOf('mp4')>=0?'m4a':'webm';dl(b,'arpa-blackbox-audio_'+stamp(s.t0)+'.'+ext);};
+    d.appendChild(pl);d.appendChild(dw);box.appendChild(d);}
+}
+
+/* =====================================================================
+   ENGANCHES AL MOTOR (envoltorios; si algo cambia en la versión, no rompe)
+   ===================================================================== */
+function hooks(){
+  try{if(typeof parseNMEA==='function'){const _p=parseNMEA;
+    parseNMEA=function(l){const r=_p.apply(this,arguments);try{if(typeof l==='string')DEC.line(l,'host');}catch(e){}return r;};SND.hook=true;}}catch(e){SND.hook=false;}
+  try{if(typeof onOwnPos==='function'){const _o=onOwnPos;onOwnPos=function(){const r=_o.apply(this,arguments);try{sample();}catch(e){}return r;};}}catch(e){}
+  try{if(typeof applyDepth==='function'){const _a=applyDepth;applyDepth=function(){if(!FEEDING&&SND.depthT&&Date.now()-SND.depthT<6000)return;const r=_a.apply(this,arguments);try{sample();}catch(e){}return r;};}}catch(e){}
+  try{if(typeof applyLang==='function'){const _l=applyLang;applyLang=function(){const r=_l.apply(this,arguments);try{bbxLang();}catch(e){}return r;};}}catch(e){}
+}
+
+/* =====================================================================
+   ARRANQUE — la caja negra se activa sola (por defecto ON)
+   ===================================================================== */
+function tick(){
+  try{sample();watch();
+    const t=Date.now();
+    if(t-BB.lastFlush>2000)flush();
+    if(t-BB.lastAis>30000)aisSnap();
+    if(t-BB.lastPrune>300000){prune();quotaGuard();}
+    if(!BB.est||t%30000<1000)quotaGuard();
+    ui(false);}catch(e){}
+}
+async function boot(){
+  build();hooks();bbxLang();
+  if(!SND.hook)sndMsg(BT('sHookNo'),'');
+  try{BB.db=await idbOpen();}catch(e){BB.dbErr=String((e&&e.message)||e);}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
+  if(BB.on){evt('BB_ON','boot v'+VER);if(BB.audio)audioStart();}
+  prune();quotaGuard();
+  setInterval(tick,1000);setInterval(vu,100);
+  addEventListener('pagehide',()=>{try{evt('APP_CLOSE');flush();}catch(e){}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
+  try{if('serial' in navigator)navigator.serial.addEventListener('disconnect',ev=>{if(ev.target===sp){SND.gen++;sp=null;SND.connected=false;sndMsg(BT('sLost'),'bad');evt('SOUNDER_LOST');}});}catch(e){}
+  sndAuto();if(SND.sk.want)skConnect();
+  ui(true);
+}
+window.__BBX__={version:VER,DEC,BB,SND,AU,feedLine:l=>DEC.line(l,'port'),feedBytes:u=>DEC.bytes(u),flush,exportData,selfTest:()=>DEC.selfTest()};
+try{boot().catch(e=>console.error('[BBX] boot',e));}catch(e){console.error('[BBX] boot',e);}
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+/* Letra VGA de 8x16 de SeaBIOS (LGPL 3.0), hecha con web/letra/haz_letra.py. Nitida en multiplos de 16 px. */
+@font-face{font-family:"Ru VGA";src:url(../letra/ru-vga.woff) format("woff");font-display:swap}

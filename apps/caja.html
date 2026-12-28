@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>Ru Flux</title><script>
+// Aqui corren las web apps instaladas: sin acceso a la pagina que las abre ni a sus datos.
+if (self.origin === 'null') addEventListener('message', function f(e) { if (e.source !== parent || !e.data || typeof e.data.html !== 'string') return; removeEventListener('message', f); document.open(); document.write(e.data.html); document.close(); });
+parent.postMessage({ caja: 'lista' }, '*');
+</script>

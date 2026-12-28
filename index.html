@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https://de1.api.radio-browser.info; worker-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ru Flux y ZunzúnOS: sistemas operativos escritos desde cero, por Tony Fluxá</title>
+<meta name="description" content="Usa Ru Flux y ZunzúnOS en tu navegador: el escritorio y 58 programas, con ARPA Navigator, escritorio remoto, red local, Forense, Escuela y ajedrez. Descarga gratis.">
+<meta name="theme-color" content="#060A17">
+<link rel="canonical" href="https://tonyfluxa.top/">
+<link rel="alternate" hreflang="es" href="https://tonyfluxa.top/?l=es">
+<link rel="alternate" hreflang="en" href="https://tonyfluxa.top/?l=en">
+<link rel="alternate" hreflang="de" href="https://tonyfluxa.top/?l=de">
+<link rel="alternate" hreflang="x-default" href="https://tonyfluxa.top/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tonyfluxa.top/">
+<meta property="og:title" content="Ru Flux: un sistema operativo entero, escrito desde cero">
+<meta property="og:description" content="Enciéndelo en tu navegador y usa sus 58 programas, sin instalar nada.">
+<meta property="og:image" content="https://tonyfluxa.top/img/portada.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/ruflux.svg" type="image/svg+xml">
+<link rel="preload" href="letra/ru-vga.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="css/letra.css">
+<link rel="stylesheet" href="css/sistema.css">
+<link rel="stylesheet" href="css/sitio.css">
+<script type="module" src="js/portada.js"></script>
+</head>
+<body>
+<a class="saltar" href="#contenido" data-en="Skip to content" data-de="Zum Inhalt springen">Saltar al contenido</a>
+<header class="cabecera" id="arriba">
+  <a class="marca" href="#arriba" aria-label="Ru Flux"><span data-zunzun></span><span data-nombre></span></a>
+  <nav aria-label="Secciones">
+    <a href="#escritorio" style="--c:#FDBA74" data-en="Desktop" data-de="Desktop">Escritorio</a>
+    <a href="#destacados" style="--c:#0284C7" data-en="Highlights" data-de="Highlights">Destacados</a>
+    <a href="#programas" style="--c:#15803D" data-en="Programs" data-de="Programme">Programas</a>
+    <a href="#dentro" style="--c:#CA8A04" data-en="Inside" data-de="Innenleben">Por dentro</a>
+    <a href="#historia" style="--c:#DB2777" data-en="History" data-de="Geschichte">Historia</a>
+    <a href="#descargar" style="--c:#67E8F9" data-en="Download" data-de="Download">Descargar</a>
+  </nav>
+  <div class="lenguas" role="group" aria-label="Idioma"></div>
+</header>
+
+<main id="contenido">
+<section class="portada">
+  <canvas aria-hidden="true"></canvas>
+  <div class="ave" aria-hidden="true" data-zunzun></div>
+  <div class="dice">
+    <h1 data-en="A whole operating system, written from scratch" data-de="Ein ganzes Betriebssystem, von Grund auf geschrieben">Un sistema operativo entero, escrito desde cero</h1>
+    <p data-en="Ru Flux starts a real PC with its own kernel, its own drivers and its own programs. Here you can use it without installing anything." data-de="Ru Flux startet einen echten PC mit eigenem Kernel, eigenen Treibern und eigenen Programmen. Hier kannst du es ohne Installation benutzen.">Ru Flux arranca un PC de verdad con su propio núcleo, sus controladores y sus programas. Aquí puedes usarlo sin instalar nada.</p>
+    <p class="botones"><a class="bt" href="#escritorio" data-enciende data-en="Switch on Ru Flux" data-de="Ru Flux einschalten">Encender Ru Flux</a> <a class="bt hueca" href="#descargar" data-en="Download it for USB" data-de="Für USB herunterladen">Descargarlo para USB</a></p>
+  </div>
+</section>
+
+<section class="escritorio" id="escritorio">
+  <div class="mando">
+    <div class="cual" role="group" aria-label="Sistema"><button type="button" data-os="ru" aria-pressed="true">Ru Flux</button><button type="button" data-os="zz" aria-pressed="false">ZunzúnOS</button></div>
+    <div class="atajos"></div>
+    <a class="entero" href="escritorio.html" data-en="Full screen" data-de="Vollbild">Pantalla completa</a>
+  </div>
+  <div class="monitor"><div class="pantalla" id="ru"></div></div>
+  <p class="pie-monitor" data-en="A recreation for the browser: windows, files and programs work; the hardware is simulated. ARPA Navigator and the HTML converter are the genuine applications, and chess, School and GPS run the system’s own Rust code. What you save stays in your browser." data-de="Eine Nachbildung für den Browser: Fenster, Dateien und Programme funktionieren, die Hardware ist simuliert. ARPA Navigator und der HTML-Konverter sind die echten Anwendungen; Schach, Schule und GPS laufen mit dem Rust-Code des Systems. Was du speicherst, bleibt in deinem Browser.">Es una recreación para el navegador: las ventanas, los archivos y los programas funcionan; el hardware está simulado. ARPA Navigator y el Conversor a HTML son las aplicaciones auténticas, y el ajedrez, la Escuela y el GPS usan el código Rust del sistema. Lo que guardes se queda en tu navegador.</p>
+</section>
+
+<section class="destacados" id="destacados">
+  <article class="banda arpa">
+    <div class="txt">
+      <h2>ARPA Navigator</h2>
+      <p data-en="A radar plotter that tells you how close each ship will pass and when. It reads a USB GPS and live AIS traffic, draws nautical charts and keeps a logbook. Tony Fluxá wrote it as a web page; Ru Flux installs it as one more program." data-de="Ein Radarplotter, der zeigt, wie nah und wann jedes Schiff vorbeikommt. Er liest einen USB-GPS-Empfänger und AIS-Live-Verkehr, zeichnet Seekarten und führt ein Logbuch. Tony Fluxá hat ihn als Webseite geschrieben, Ru Flux installiert ihn als Programm.">Un radar que te dice a qué distancia pasará cada barco y cuándo. Lee un GPS USB y el tráfico AIS en vivo, dibuja cartas náuticas y lleva un registro. Tony Fluxá lo escribió como página web; Ru Flux lo instala como un programa más.</p>
+      <p class="reto" data-en="ALBATROS is on a collision course and has right of way. Drag on the radar to change your heading until nobody passes within one mile." data-de="ALBATROS ist auf Kollisionskurs und hat Vorfahrt. Ziehe auf dem Radar, um deinen Kurs zu ändern, bis niemand näher als eine Meile passiert.">ALBATROS viene a rumbo de colisión y tiene preferencia. Arrastra sobre el radar para cambiar tu rumbo hasta que nadie pase a menos de una milla.</p>
+      <button type="button" class="bt" data-abre="arpa" data-en="Open ARPA Navigator" data-de="ARPA Navigator öffnen">Abrir ARPA Navigator</button>
+    </div>
+    <div class="demo" data-demo="arpa"></div>
+  </article>
+
+  <article class="banda remoto">
+    <div class="txt">
+      <h2 data-en="Remote desktop" data-de="Fernsteuerung">Escritorio remoto</h2>
+      <p data-en="See and control another Ru Flux, ZunzúnOS or Debian computer: keyboard, mouse, sound, clipboard and files. Everything travels encrypted from end to end, even through the relay." data-de="Einen anderen Rechner mit Ru Flux, ZunzúnOS oder Debian sehen und steuern: Tastatur, Maus, Ton, Zwischenablage und Dateien. Alles ist Ende-zu-Ende-verschlüsselt, auch über das Relais.">Mira y maneja otro equipo con Ru Flux, ZunzúnOS o Debian: teclado, ratón, sonido, portapapeles y archivos. Todo viaja cifrado de extremo a extremo, también por el relé.</p>
+      <p class="reto" data-en="Type on your computer. Between the two is what someone listening on the wire would see: real AES-256-GCM, done by your browser." data-de="Tippe auf deinem Rechner. Zwischen beiden steht, was ein Lauscher auf der Leitung sähe: echtes AES-256-GCM, berechnet von deinem Browser.">Escribe en tu equipo. Entre los dos está lo que vería quien escuchara el cable: es AES-256-GCM de verdad, hecho por tu navegador.</p>
+      <button type="button" class="bt" data-abre="remoto" data-en="Control another computer" data-de="Anderen Rechner steuern">Controlar otro equipo</button>
+    </div>
+    <div class="demo" data-demo="remoto"></div>
+  </article>
+
+  <article class="banda red">
+    <div class="txt">
+      <h2 data-en="Local network" data-de="Lokales Netz">Red local</h2>
+      <p data-en="A home or office intranet without a server or a cloud. Computers join with a six-digit code and share folders, printers and messages, also between different houses." data-de="Ein Intranet für Zuhause oder Büro ohne Server und ohne Cloud. Rechner treten mit einem sechsstelligen Code bei und teilen Ordner, Drucker und Nachrichten, auch zwischen verschiedenen Häusern.">Una intranet de casa o de oficina sin servidor y sin nube. Los equipos entran con un código de seis cifras y comparten carpetas, impresoras y mensajes, también entre casas distintas.</p>
+      <p class="reto" data-en="Click a computer to send it a message. Switch one off and write to it anyway: it waits and arrives when the computer comes back." data-de="Klicke auf einen Rechner, um ihm eine Nachricht zu senden. Schalte einen aus und schreib ihm trotzdem: Sie wartet und kommt an, sobald er zurück ist.">Pulsa un equipo para mandarle un mensaje. Apaga uno y escríbele igual: el mensaje espera y llega cuando vuelve.</p>
+      <button type="button" class="bt" data-abre="redlocal" data-en="Create a network" data-de="Ein Netz anlegen">Crear una red</button>
+    </div>
+    <div class="demo" data-demo="red"></div>
+  </article>
+
+  <article class="banda forense">
+    <div class="txt">
+      <h2 data-en="Forensics" data-de="Forensik">Forense</h2>
+      <p data-en="Finds out why a Windows will not boot. It gathers the evidence without changing anything on the disk, and an AI Lab of your choice, on your own network or in the cloud, proposes causes and repairs." data-de="Findet heraus, warum ein Windows nicht startet. Es sammelt die Beweise, ohne etwas auf der Platte zu ändern, und ein KI-Lab deiner Wahl, im eigenen Netz oder in der Cloud, schlägt Ursachen und Reparaturen vor.">Averigua por qué un Windows no arranca. Reúne las pruebas sin cambiar nada en el disco, y un Lab de IA que eliges tú, en tu red o en la nube, propone causas y arreglos.</p>
+      <p class="reto" data-en="This computer has not booted since Saturday. Read the evidence and accuse someone." data-de="Dieser Rechner startet seit Samstag nicht mehr. Lies die Beweise und beschuldige jemanden.">Este equipo no arranca desde el sábado. Lee las pruebas y acusa a alguien.</p>
+      <button type="button" class="bt" data-abre="forense" data-en="Investigate the whole case" data-de="Den ganzen Fall untersuchen">Investigar el caso entero</button>
+    </div>
+    <div class="demo" data-demo="forense"></div>
+  </article>
+
+  <article class="banda escuela">
+    <div class="txt">
+      <h2 data-en="School" data-de="Schule">Escuela</h2>
+      <p data-en="Maths, English, Spanish, geography, computing and learning games for ages 8 to 14, in a children’s mode the kernel itself enforces: only the programs and websites an adult chooses." data-de="Mathe, Englisch, Spanisch, Geografie, Informatik und Lernspiele für 8 bis 14 Jahre, in einem Kindermodus, den der Kernel selbst durchsetzt: nur die Programme und Webseiten, die ein Erwachsener auswählt.">Mates, inglés, lengua, geografía, informática y juegos didácticos para edades de 8 a 14 años, en un modo niños que hace cumplir el propio núcleo: solo los programas y las webs que elige un adulto.</p>
+      <p class="reto" data-en="These questions come from the same Rust module as the system’s. They never run out." data-de="Diese Fragen kommen aus demselben Rust-Modul wie im System. Sie gehen nie aus.">Estas preguntas salen del mismo módulo de Rust que las del sistema. No se acaban.</p>
+      <button type="button" class="bt" data-abre="geografia" data-en="Go to class" data-de="Zum Unterricht">Entrar en clase</button>
+    </div>
+    <div class="demo" data-demo="escuela"></div>
+  </article>
+
+  <article class="banda ajedrez">
+    <div class="txt">
+      <h2>ESCAQUE</h2>
+      <p data-en="Chess with a trainer that comments on each of your moves, warns you when a piece is in danger and explains it with 16 lessons." data-de="Schach mit einem Trainer, der jeden deiner Züge kommentiert, vor Gefahr warnt und es in 16 Lektionen erklärt.">Ajedrez con un entrenador que comenta cada jugada tuya, avisa cuando una pieza está en peligro y lo explica en 16 lecciones.</p>
+      <p class="reto" data-en="White to move and mate in one." data-de="Weiß zieht und setzt in einem Zug matt.">Juegan las blancas y dan mate en una.</p>
+      <button type="button" class="bt" data-abre="escaque" data-en="Play a game" data-de="Eine Partie spielen">Jugar una partida</button>
+    </div>
+    <div class="demo" data-demo="ajedrez"></div>
+  </article>
+</section>
+
+<section class="programas" id="programas">
+  <h2 data-en="58 programs to try here" data-de="58 Programme zum Ausprobieren">58 programas para probar aquí</h2>
+  <div class="filtros"><div role="group" class="familias"></div><input type="search" class="busca"></div>
+  <div class="mostrador"><div class="rejilla"></div><aside class="ficha" aria-live="polite"></aside></div>
+</section>
+
+<section class="dentro" id="dentro">
+  <h2 data-en="What is inside" data-de="Was drinsteckt">Qué hay dentro</h2>
+  <p class="entra" data-en="There is no Linux, BSD or Windows underneath. Press a layer to see what it does." data-de="Darunter steckt kein Linux, BSD oder Windows. Drücke auf eine Schicht, um zu sehen, was sie tut.">Debajo no hay Linux, ni BSD, ni Windows. Pulsa una capa para ver qué hace.</p>
+  <div class="capas"></div>
+  <div class="lineas">
+    <p data-en="About 139,000 lines of code, and the C is turning into Rust piece by piece." data-de="Rund 139.000 Zeilen Code, und das C wird Stück für Stück zu Rust.">Unas 139.000 líneas de código, y el C se va cambiando por Rust pieza a pieza.</p>
+    <div class="reparto" role="img" aria-label="Rust 63 %, C 37 %"><i style="--p:62.5"><b>Rust</b> <span>87.000</span></i><i style="--p:37.5"><b>C</b> <span>52.000</span></i></div>
+  </div>
+</section>
+
+<section class="historia" id="historia">
+  <h2 data-en="From a hummingbird to Ru Flux in 38 days" data-de="Vom Kolibri zu Ru Flux in 38 Tagen">Del zunzún a Ru Flux en 38 días</h2>
+  <p class="entra" data-en="ZunzúnOS, written in C, is named after a Cuban hummingbird. Ru Flux carries on from it in Rust." data-de="ZunzúnOS, in C geschrieben, heißt nach einem kubanischen Kolibri. Ru Flux führt es in Rust weiter.">ZunzúnOS, escrito en C, lleva el nombre de un colibrí cubano. Ru Flux lo continúa en Rust.</p>
+  <div class="tiempo"></div>
+</section>
+
+<section class="equipos" id="equipos">
+  <h2 data-en="Tested on real computers" data-de="Auf echten Rechnern getestet">Probado en equipos de verdad</h2>
+  <div class="maquinas">
+    <div><h3>ThinkPad X220</h3><p data-en="WiFi, Ethernet, dock, sound, battery, Firefox, USB GPS and installed web apps. Also installed on its internal disk." data-de="WLAN, Ethernet, Dock, Ton, Akku, Firefox, USB-GPS und installierte Web-Apps. Auch auf der internen Platte installiert.">WiFi, cable, base, sonido, batería, Firefox, GPS USB y web apps instaladas. También instalado en su disco.</p></div>
+    <div><h3>ThinkPad Edge</h3><p data-en="WiFi, built-in webcam and two- and three-finger touchpad gestures." data-de="WLAN, eingebaute Webcam und Touchpad-Gesten mit zwei und drei Fingern.">WiFi, cámara integrada y gestos del panel táctil con dos y tres dedos.</p></div>
+    <div><h3>MacBook Pro 2009</h3><p data-en="Keyboard, trackpad, lights, sound, webcam, wired network, WiFi and Firefox." data-de="Tastatur, Trackpad, Beleuchtung, Ton, Webcam, Kabelnetz, WLAN und Firefox.">Teclado, panel, luces, sonido, cámara, red por cable, WiFi y Firefox.</p></div>
+    <div><h3>Samsung ML-1640</h3><p data-en="Laser printing over USB with its own driver." data-de="Laserdruck über USB mit eigenem Treiber.">Impresión láser por USB con controlador propio.</p></div>
+  </div>
+  <div class="fotos"></div>
+</section>
+
+<section class="descargar" id="descargar">
+  <div class="caja-bajar">
+    <h2 data-en="Put it on a USB stick" data-de="Auf einen USB-Stick damit">Llévatelo en una memoria USB</h2>
+    <p class="botones"><a class="bt" href="https://github.com/opentradingtop/ru-flux/releases/download/v0.9.14/ru-flux-0.9.14-usb.img.gz" data-en="Download Ru Flux 0.9.14 (12.5 MB)" data-de="Ru Flux 0.9.14 herunterladen (12,5 MB)">Descargar Ru Flux 0.9.14 (12,5 MB)</a> <a class="bt hueca" href="https://github.com/opentradingtop/ru-flux" data-en="Source code" data-de="Quellcode">Código fuente</a> <a class="bt hueca" href="https://github.com/opentradingtop/zunzunos" data-en="ZunzúnOS on GitHub" data-de="ZunzúnOS auf GitHub">ZunzúnOS en GitHub</a></p>
+    <ol>
+      <li data-en="Write the image to a USB stick with balenaEtcher or a similar tool. <b>It erases the whole stick.</b>" data-de="Schreibe das Abbild mit balenaEtcher oder einem ähnlichen Werkzeug auf einen USB-Stick. <b>Dabei wird der ganze Stick gelöscht.</b>">Graba la imagen en una memoria USB con balenaEtcher u otro programa parecido. <b>Borra la memoria entera.</b></li>
+      <li data-en="Start the PC from the stick: F12 on a ThinkPad; F8, F9, F10 or Esc on others; the Option key on a 2009 to 2015 MacBook. Disable Secure Boot first." data-de="Starte den PC vom Stick: F12 beim ThinkPad, F8, F9, F10 oder Esc bei anderen, die Wahltaste bei MacBooks von 2009 bis 2015. Schalte vorher Secure Boot aus.">Arranca el PC desde ella: F12 en un ThinkPad; F8, F9, F10 o Esc en otros; la tecla Opción en un MacBook de 2009 a 2015. Antes, desactiva Secure Boot.</li>
+      <li data-en="Choose English or Deutsch on the login screen. It runs from the stick, without touching your disk." data-de="Wähle Deutsch oder English auf dem Anmeldebildschirm. Es läuft vom Stick, ohne deine Festplatte anzurühren.">Entra y úsalo. Funciona desde la memoria, sin tocar tu disco.</li>
+    </ol>
+  </div>
+  <div class="limites">
+    <h3 data-en="Before you try it" data-de="Bevor du es ausprobierst">Antes de probarlo</h3>
+    <ul>
+      <li data-en="It is experimental: do not install it on a computer that holds data you need." data-de="Es ist experimentell: Installiere es nicht auf einem Rechner mit Daten, die du brauchst.">Es experimental: no lo instales en un equipo con datos que necesites.</li>
+      <li data-en="It needs a 64-bit PC or an Intel MacBook. Beyond the computers above, some drivers may be missing." data-de="Es braucht einen 64-Bit-PC oder ein Intel-MacBook. Außer auf den Rechnern oben können Treiber fehlen.">Necesita un PC de 64 bits o un MacBook con Intel. Fuera de los equipos de arriba, puede faltar algún controlador.</li>
+      <li data-en="WiFi works with a few Intel Centrino cards and one Broadcom, and their firmware is added separately." data-de="WLAN läuft mit einigen Intel-Centrino-Karten und einer Broadcom, deren Firmware separat dazukommt.">El WiFi va con unas pocas tarjetas Intel Centrino y una Broadcom, y su firmware se añade aparte.</li>
+      <li data-en="There is no graphics acceleration and no suspend." data-de="Es gibt keine Grafikbeschleunigung und keinen Ruhezustand.">No tiene aceleración gráfica ni suspensión.</li>
+      <li data-en="Flamboyán, the new browser, is in the source code but not in this download yet." data-de="Flamboyán, der neue Browser, ist im Quellcode, aber noch nicht in diesem Download.">Flamboyán, el navegador nuevo, está en el código fuente, pero aún no en esta descarga.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer class="pie">
+  <p data-en="Ru Flux and ZunzúnOS are created by Tony Fluxá, who designs them, directs them and tests them on real hardware, with the help of AI." data-de="Ru Flux und ZunzúnOS stammen von Tony Fluxá, der sie entwirft, leitet und auf echter Hardware testet, mit Hilfe von KI.">Ru Flux y ZunzúnOS son obra de Tony Fluxá, que los diseña, los dirige y los prueba en equipos de verdad, con ayuda de IA.</p>
+  <p><a href="https://github.com/opentradingtop">GitHub</a> <a href="https://github.com/opentradingtop/ru-flux/issues" data-en="Report a problem" data-de="Ein Problem melden">Avisar de un fallo</a> <a href="aviso.html" data-en="Privacy and credits" data-de="Datenschutz und Nachweise">Privacidad y créditos</a></p>
+</footer>
+<noscript><p class="sinjs">El simulador y las demostraciones necesitan JavaScript.</p></noscript>
+</body>
+</html>
